@@ -453,8 +453,7 @@ verification emails land. Login deliberately does **not** leak this.
     request whose `Origin` is not `CORS_ORIGIN` (or that has no `Origin` and
     `Sec-Fetch-Site: cross-site`) gets `403 FORBIDDEN_ORIGIN`. Login and
     register need no guard: their JSON body forces a CORS preflight, which
-    fails for any other origin. Safari blocks the third-party cookie; see
-    README → Deployment.
+    fails for any other origin. Safari blocks the third-party cookie.
     **Switched 2026-12-24:** a Render static site serves the
     web app and passes `/api/*` to the API. The cookie becomes first-party and
     goes back to `SameSite=Lax`; the origin guard stays.

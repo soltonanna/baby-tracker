@@ -450,3 +450,12 @@ again): 3 proxies when the API is called directly, 6 through `baby-tracker-web`.
 `lib/trustProxy.ts` trusts 3, and 3 more only when the request comes from the
 static site's proxy (`SITE_PROXY_IPS`). Render does not document that address;
 if it changes, visitors of the static site share a limit until it is updated.
+
+---
+
+## The web app moved from GitHub Pages to Render (2026-12-24)
+
+Live at https://baby-tracker-web-hbnt.onrender.com, with `/api/*` passed on to the
+API, so the refresh cookie is first-party (`SameSite=Lax`). Confirmed on an iPhone:
+Safari stays signed in. The GitHub Pages workflow and `VITE_BASE_PATH` are removed.
+Still unconfirmed: what a client sees while the sleeping API starts on Render.

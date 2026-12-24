@@ -60,8 +60,8 @@ const routes: RouteObject[] = [
 ];
 
 /**
- * Vite's base path — `/baby-tracker/` on GitHub Pages, `/` locally — without the
- * trailing slash, so links and redirects work under the repository sub-path.
+ * Vite's base path — `/` unless the build sets another one — without the
+ * trailing slash, so links and redirects work under a sub-path too.
  */
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 

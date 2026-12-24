@@ -1,6 +1,5 @@
 # Render Blueprint for the API and the web app (Render → New → Blueprint → this
-# repository). The web app moved here from GitHub Pages; see README →
-# Deployment → Moving the web app to Render.
+# repository). See README → Deployment.
 services:
   - type: web
     name: baby-tracker-api
@@ -40,8 +39,8 @@ services:
         value: 74.220.48.248,74.220.48.249
 
   # Serves the web app and passes /api/* on to the API, so the browser sees one
-  # site and Safari keeps the refresh cookie. VITE_API_URL and VITE_BASE_PATH
-  # stay unset: the defaults (/api/v1 and /) are right here.
+  # site and Safari keeps the refresh cookie. VITE_API_URL stays
+  # unset: the default (/api/v1) is right here.
   - type: web
     name: baby-tracker-web
     runtime: static

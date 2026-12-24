@@ -156,76 +156,44 @@ docker compose down -v && docker compose up -d
 
 ## Deployment
 
-The web app is published to **GitHub Pages**, the API to **Render** (free tier),
-and the database is **MongoDB Atlas** (free M0 cluster).
+The web app and the API run on **Render** (free tier), and the database is
+**MongoDB Atlas** (free M0 cluster).
 
 ```text
-https://baby-tracker-web-hbnt.onrender.com   → Render static site (apps/web)
-https://soltonanna.github.io/baby-tracker/   → GitHub Pages, no longer in use
-https://<service>.onrender.com/api/v1        → Render (apps/api)
-mongodb+srv://…                              → Atlas
+https://baby-tracker-web-hbnt.onrender.com        → static site (apps/web)
+https://baby-tracker-web-hbnt.onrender.com/api/*  → passed on to the API (apps/api)
+mongodb+srv://…                                   → Atlas
 ```
+
+The browser sees one site, so the refresh cookie is first-party. That is needed
+for Safari, which blocks third-party cookies: with the web app and the API on
+different sites, a reload or a 15-minute token expiry signs the user out.
+
+A push to `main` deploys both. When `render.yaml` changes, Render restarts the API
+twice: first with the new code, then with the new settings.
 
 ### One-time setup
 
 1. **Atlas.** Create a free M0 cluster, a database user, and allow access from
    anywhere (`0.0.0.0/0`, since Render's free tier has no fixed IP). Copy the
    connection string and add the database name: `…mongodb.net/baby_tracker?…`.
-2. **Render.** New → Blueprint → this repository. `render.yaml` defines the
-   service; paste the Atlas string into `MONGODB_URI` when asked. Note the
-   service URL and check `https://<service>.onrender.com/api/v1/health`.
-3. **GitHub.** Settings → Pages → Source: **GitHub Actions**. Settings →
-   Secrets and variables → Actions → **Variables** → `VITE_API_URL` =
-   `https://<service>.onrender.com/api/v1`.
-4. Push to `main` (or run the workflow by hand). `.github/workflows/deploy-web.yml`
-   builds with `VITE_BASE_PATH=/baby-tracker/` and publishes `apps/web/dist`,
-   with `404.html` as a copy of `index.html` so reloading a deep link works.
-
-Render redeploys the API on every push to `main` as well.
+2. **Render.** New → Blueprint → this repository. `render.yaml` defines both
+   services; paste the Atlas string into `MONGODB_URI` when asked.
+3. **Addresses.** Render chooses them, so a new setup needs its own values in
+   `render.yaml`: the API's address in the `/api/*` rule, and the web app's in
+   `CORS_ORIGIN` (no trailing slash).
 
 ### Known limitations of this setup
 
-- **Two sites, so the refresh cookie is third-party.** It is `SameSite=None;
-Secure`, and `/auth/refresh` and `/auth/logout` reject requests whose
-  `Origin` is not `CORS_ORIGIN` — the CSRF protection `docs/phase-1a-auth.md` §8
-  rule 12 requires. **Safari (iPhone, iPad and Mac) blocks third-party cookies**,
-  so there you can sign in, but a reload or a 15-minute token expiry signs you
-  out. Chrome, Firefox and Android work normally. The planned fix is below.
-  Another way is a domain of your own: putting both behind one
-  domain (`app.example.com` + `api.example.com`) removes the limitation without
-  code changes: set `COOKIE_SAMESITE=lax` and the new `CORS_ORIGIN`.
 - **Render free tier sleeps** after 15 minutes idle; the first request after
   that takes up to about a minute.
-
-### Moving the web app to Render
-
-This removes the Safari limitation without buying a domain. `render.yaml` defines
-a free static site, `baby-tracker-web`, that serves the web app and passes
-`/api/*` on to the API. The browser then sees one site, so the refresh cookie is
-no longer third-party. **Switched on 2026-12-24**: the live address is
-https://baby-tracker-web-hbnt.onrender.com and the GitHub Pages copy can no longer
-sign in. Steps 4 and 5 are still open.
-
-1. Push `render.yaml` and sync the Blueprint. Note the address of the new site.
-   If the API's own address ever changes, update the `/api/*` rule.
-2. Test on the new address. Render's documentation does not say how the `/api/*`
-   rule treats cookies, large bodies or client addresses, so check that:
-   - login answers with a `Set-Cookie: refresh_token` header (staying signed in
-     only works after step 3, because `/auth/refresh` still trusts the old origin);
-   - saving an entry and importing a large data file work;
-   - the auth rate limits count each visitor separately: the `pk` value in the
-     `RateLimit-Policy` header of `/auth/refresh` must be the same through both
-     addresses, and different on another network. If it is not, Render's proxies
-     have changed; review `TRUST_PROXY` and `SITE_PROXY_IPS`
-     (`apps/api/src/lib/trustProxy.ts`). Too low a value makes visitors share a
-     limit; too high a value lets a client fake its address.
-3. Switch, in `render.yaml`: `CORS_ORIGIN` = the new address (no trailing slash)
-   and `COOKIE_SAMESITE` = `lax`. Everyone signs in once more, on the new
-   address. The GitHub Pages address stops working.
-4. On an iPhone: sign in, reload, then come back after more than 15 minutes.
-5. Remove `.github/workflows/deploy-web.yml` and turn off GitHub Pages.
-
-To go back before step 5, restore the two values from step 3.
+- **Rate limits depend on Render's proxies.** The API finds the visitor's address
+  with `TRUST_PROXY` and `SITE_PROXY_IPS` (`apps/api/src/lib/trustProxy.ts`), which
+  were measured, because Render does not document them. To check them, send
+  `POST /api/v1/auth/refresh` several times to the web app's address and to the
+  API's own: the `pk` value in the `RateLimit-Policy` header must always be the
+  same, and different on another network. Too low a value makes visitors share a
+  limit; too high a value lets a client fake its address.
 
 ## Tests
 
