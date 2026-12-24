@@ -67,6 +67,11 @@
     "loadingEvents": "Loading events…",
     "eventsFailed": "Could not load events. Please try again.",
     "noEvents": "Nothing recorded yet.",
+    "age": {
+      "label": "Age: {{age}}",
+      "weeks": "{{n}} wk",
+      "days": "{{n}} d"
+    },
     "family": {
       "title": "Create your family",
       "intro": "Babies, events and records all live in a family. Create yours to get started.",

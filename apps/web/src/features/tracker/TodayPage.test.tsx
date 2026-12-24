@@ -489,6 +489,40 @@ describe('babies', () => {
   });
 });
 
+describe('age', () => {
+  const bornDaysAgo = (days: number): string =>
+    `${addLocalDays(toLocalDate(new Date(), BROWSER_ZONE), -days)}T00:00:00.000Z`;
+
+  it('shows the selected baby’s age in weeks and days', async () => {
+    stubApi({
+      babies: () =>
+        Promise.resolve(
+          json({
+            babies: [
+              { ...baby(ANI_ID, 'Ani'), birthDate: bornDaysAgo(38) },
+              { ...baby(NARE_ID, 'Nare'), birthDate: bornDaysAgo(35) },
+            ],
+          }),
+        ),
+    });
+    renderToday();
+
+    expect(await screen.findByText('Age: 5 wk 3 d')).toBeDefined();
+    expect(screen.getByText(/^Born /)).toBeDefined();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Nare' }));
+    expect(screen.getByText('Age: 5 wk')).toBeDefined();
+  });
+
+  it('shows no age for a baby without a birth date', async () => {
+    stubApi({});
+    renderToday();
+
+    await screen.findAllByRole('tab');
+    expect(screen.queryByText(/^Age:/)).toBeNull();
+  });
+});
+
 describe('events', () => {
   it('loads the events of the selected baby only', async () => {
     stubApi({

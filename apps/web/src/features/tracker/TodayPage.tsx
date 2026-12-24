@@ -13,6 +13,7 @@ import { GrowthForm } from '../growth/GrowthForm.js';
 import { currentDayRange, currentLocalDate, previousDayRange, trackerTimeZone } from './day.js';
 import { fetchBabies, fetchBabyEvents, fetchFamilies } from './api.js';
 import { AddBabyForm } from './AddBabyForm.js';
+import { BabyAgeLine } from './BabyAgeLine.js';
 import { BabySelector } from './BabySelector.js';
 import { babyTones } from './babyTone.js';
 import { CreateFamilyForm } from './CreateFamilyForm.js';
@@ -179,6 +180,10 @@ export function TodayPage() {
         }}
       />
 
+      {selectedBaby === undefined ? null : (
+        <BabyAgeLine baby={selectedBaby} today={currentLocalDate(timeZone)} />
+      )}
+
       {openForm?.kind === 'growth' && selectedBaby !== undefined ? (
         // A shortcut into Health → Growth's own form: measurements are
         // periodic, so they live there, but the scale is often at hand here.
@@ -186,7 +191,7 @@ export function TodayPage() {
           familyId={familyId}
           baby={selectedBaby}
           units={user?.units ?? DEFAULT_UNITS}
-          today={currentLocalDate(trackerTimeZone(user?.timezone))}
+          today={currentLocalDate(timeZone)}
           onSaved={() => {
             setOpenForm(null);
             setMeasurementSaved(true);
