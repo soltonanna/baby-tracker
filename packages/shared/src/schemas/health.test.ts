@@ -44,6 +44,16 @@ describe('createHealthRecordSchema', () => {
     );
   });
 
+  it('lets only a checkup go without a name', () => {
+    const { name: _name, ...nameless } = base;
+    expect(createHealthRecordSchema.safeParse({ ...nameless, category: 'checkup' }).success).toBe(
+      true,
+    );
+    for (const category of ['vaccination', 'lab_test', 'other']) {
+      expect(createHealthRecordSchema.safeParse({ ...nameless, category }).success).toBe(false);
+    }
+  });
+
   it('needs a dose value and unit together, and a positive value', () => {
     expect(createHealthRecordSchema.safeParse({ ...base, doseValue: 5 }).success).toBe(false);
     expect(createHealthRecordSchema.safeParse({ ...base, doseUnit: 'ml' }).success).toBe(false);

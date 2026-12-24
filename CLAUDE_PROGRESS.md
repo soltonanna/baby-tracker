@@ -419,3 +419,23 @@ Not committed, not deployed.
   app and passes `/api/*` to the API. The switch steps are in README →
   Deployment. How Render's rule treats cookies, large bodies and client
   addresses is undocumented and still untested.
+
+---
+
+## Short health record forms (2026-12-24)
+
+Not deployed.
+
+- **Forms per category.** `CATEGORY_FIELDS` in `healthModel.ts` is the list.
+  Every category has date, doctors and note. Checkup, lab test, procedure and
+  other add place, description and next visit; vaccination adds the schedule
+  link, place, dose, product and next dose date; medication adds time, dose and
+  description. All but a checkup have a name (for a lab test, its kind). No form
+  asks for purpose or manufacturer any more. A field outside the list is still
+  shown when the edited record has a value in it, so older records lose nothing.
+- **Data.** New optional `place`; `provider` holds the doctors. `name` is now
+  optional for a checkup only (`healthRecordRuleIssues`). Both are in the export
+  and import, and older files stay valid. The reverse is not true: a version
+  from before this change refuses a file with a nameless checkup.
+- **Day only.** Only a medication asks for a time. A new record of any other
+  category is stored at local midday, and the list shows only the date.

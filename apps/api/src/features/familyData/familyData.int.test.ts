@@ -247,6 +247,23 @@ describe('POST .../data/import', () => {
     expect(await FamilyMember.countDocuments({ familyId: parent.familyId })).toBe(1);
   });
 
+  it('keeps a checkup’s place, without a name, through import and export', async () => {
+    const parent = await withFamily();
+    const checkup = {
+      babyId: 'boy',
+      category: 'checkup',
+      occurredAt: '2026-04-20T08:00:00.000Z',
+      place: 'Polyclinic 5',
+      provider: 'Dr. A',
+    };
+
+    await importData(parent, testFile({ healthRecords: [checkup] })).expect(200);
+
+    const [exported] = (await exportData(parent)).body.healthRecords as Record<string, unknown>[];
+    expect(exported).toMatchObject({ ...checkup, babyId: expect.any(String) as string });
+    expect(exported).not.toHaveProperty('name');
+  });
+
   it('keeps timestamps from the file', async () => {
     const parent = await withFamily();
 

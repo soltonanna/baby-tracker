@@ -30,13 +30,15 @@ export interface HealthRecordAttributes {
   babyId: Types.ObjectId;
   category: HealthCategory;
   occurredAt: Date;
-  name: string;
+  /** Absent only on a checkup (`healthRecordRuleIssues`). */
+  name?: string;
   purpose?: string;
   description?: string;
   doseValue?: number;
   doseUnit?: HealthDoseUnit;
   productName?: string;
   manufacturer?: string;
+  place?: string;
   provider?: string;
   note?: string;
   /** Calendar date as UTC midnight — the convention `Baby.birthDate` uses. */
@@ -62,13 +64,14 @@ const healthRecordSchema = new Schema<HealthRecordAttributes>(
     babyId: { type: Schema.Types.ObjectId, ref: 'Baby', required: true },
     category: { type: String, enum: [...HEALTH_CATEGORIES], required: true },
     occurredAt: { type: Date, required: true },
-    name: { ...text(HEALTH_LIMITS.name), required: true },
+    name: text(HEALTH_LIMITS.name),
     purpose: text(HEALTH_LIMITS.text),
     description: text(HEALTH_LIMITS.text),
     doseValue: { type: Number, min: 0 },
     doseUnit: { type: String, enum: [...HEALTH_DOSE_UNITS] },
     productName: text(HEALTH_LIMITS.name),
     manufacturer: text(HEALTH_LIMITS.name),
+    place: text(HEALTH_LIMITS.name),
     provider: text(HEALTH_LIMITS.name),
     note: text(HEALTH_LIMITS.note),
     nextDueOn: { type: Date },

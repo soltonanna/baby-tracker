@@ -119,11 +119,54 @@ export interface HealthFormValues {
   doseUnit: HealthDoseUnit | '';
   productName: string;
   manufacturer: string;
+  place: string;
   provider: string;
   note: string;
   nextDueOn: string;
   scheduleKey: string;
 }
+
+/** The parts of the form that not every category has. */
+const VARYING_FIELDS = [
+  'name',
+  'place',
+  'doseValue',
+  'doseUnit',
+  'productName',
+  'purpose',
+  'manufacturer',
+  'description',
+  'nextDueOn',
+] as const;
+export type VaryingField = (typeof VARYING_FIELDS)[number];
+
+/**
+ * What each category asks for, besides the date, the doctors and a note. No
+ * category asks for `purpose` or `manufacturer` any more; they remain for
+ * records that already have them.
+ */
+const CATEGORY_FIELDS: Record<HealthCategory, readonly VaryingField[]> = {
+  vaccination: ['name', 'place', 'doseValue', 'doseUnit', 'productName', 'nextDueOn'],
+  checkup: ['place', 'description', 'nextDueOn'],
+  lab_test: ['name', 'place', 'description', 'nextDueOn'],
+  procedure: ['name', 'place', 'description', 'nextDueOn'],
+  medication: ['name', 'doseValue', 'doseUnit', 'description'],
+  other: ['name', 'place', 'description', 'nextDueOn'],
+};
+
+/** Only a medication is kept with a time; everything else happened on a day. */
+export const hasTime = (category: HealthCategory): boolean => category === 'medication';
+
+/**
+ * Whether the form shows a field. A field the category does not use is still
+ * shown when the record being edited has a value in it, so nothing written
+ * earlier becomes invisible, or is lost by saving.
+ */
+export const showsField = (
+  field: VaryingField,
+  category: HealthCategory,
+  original?: HealthRecord,
+): boolean => original?.[field] !== undefined || CATEGORY_FIELDS[category].includes(field);
 
 export function initialFormValues(
   record: HealthRecord | undefined,
@@ -135,13 +178,14 @@ export function initialFormValues(
       category: record.category,
       date: localDateOf(record.occurredAt, defaults.timeZone),
       time: localTimeOf(record.occurredAt, defaults.timeZone),
-      name: record.name,
+      name: record.name ?? '',
       purpose: record.purpose ?? '',
       description: record.description ?? '',
       doseValue: record.doseValue === undefined ? '' : String(record.doseValue),
       doseUnit: record.doseUnit ?? '',
       productName: record.productName ?? '',
       manufacturer: record.manufacturer ?? '',
+      place: record.place ?? '',
       provider: record.provider ?? '',
       note: record.note ?? '',
       nextDueOn: record.nextDueOn ?? '',
@@ -159,6 +203,7 @@ export function initialFormValues(
     doseUnit: '',
     productName: '',
     manufacturer: '',
+    place: '',
     provider: '',
     note: '',
     nextDueOn: '',
@@ -197,18 +242,29 @@ const isCalendarDate = (value: string): boolean =>
  * link alone keeps the catalog version it was made under, instead of stamping
  * it with today's — a record's history must not move when the catalog does.
  *
+ * What was typed into a field the chosen category does not show is ignored: it
+ * was entered before the category was changed, and cannot be seen any more.
+ *
  * A dose is whatever was typed; nothing here suggests, converts or checks it
  * against a medical range.
  */
 export function buildHealthRecordBody(
-  values: HealthFormValues,
+  formValues: HealthFormValues,
   context: BuildContext,
 ): BuildResult {
   const errors: HealthFormErrors = {};
   const { timeZone, original } = context;
+  const values = { ...formValues };
+  for (const field of VARYING_FIELDS) {
+    if (!showsField(field, values.category, original)) values[field] = '';
+  }
+  // Midday, so the day stays the same if the time zone changes a little.
+  if (original === undefined && !hasTime(values.category)) values.time = '12:00';
 
   const name = values.name.trim();
-  if (name.length === 0) errors.name = 'nameRequired';
+  if (name.length === 0 && values.category !== 'checkup') {
+    errors.name = values.category === 'lab_test' ? 'labTestKindRequired' : 'nameRequired';
+  }
 
   const occurredAt = instantFrom(values.date, values.time, timeZone);
   if (occurredAt === null) {
@@ -264,7 +320,7 @@ export function buildHealthRecordBody(
       body: {
         category: values.category,
         occurredAt,
-        name,
+        ...(name === '' ? {} : { name }),
         ...(text(values.purpose) ? { purpose: text(values.purpose) } : {}),
         ...(text(values.description) ? { description: text(values.description) } : {}),
         ...(doseValue === undefined || values.doseUnit === ''
@@ -272,6 +328,7 @@ export function buildHealthRecordBody(
           : { doseValue, doseUnit: values.doseUnit }),
         ...(text(values.productName) ? { productName: text(values.productName) } : {}),
         ...(text(values.manufacturer) ? { manufacturer: text(values.manufacturer) } : {}),
+        ...(text(values.place) ? { place: text(values.place) } : {}),
         ...(text(values.provider) ? { provider: text(values.provider) } : {}),
         ...(text(values.note) ? { note: text(values.note) } : {}),
         ...(values.nextDueOn === '' ? {} : { nextDueOn: values.nextDueOn }),
@@ -288,13 +345,14 @@ export function buildHealthRecordBody(
     body: {
       category: values.category,
       occurredAt,
-      name,
+      name: name === '' ? null : name,
       purpose: text(values.purpose) ?? null,
       description: text(values.description) ?? null,
       doseValue: doseValue ?? null,
       doseUnit: doseValue === undefined || values.doseUnit === '' ? null : values.doseUnit,
       productName: text(values.productName) ?? null,
       manufacturer: text(values.manufacturer) ?? null,
+      place: text(values.place) ?? null,
       provider: text(values.provider) ?? null,
       note: text(values.note) ?? null,
       nextDueOn: values.nextDueOn === '' ? null : values.nextDueOn,

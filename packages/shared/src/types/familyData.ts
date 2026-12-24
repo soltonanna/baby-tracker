@@ -63,13 +63,14 @@ export interface FamilyDataHealthRecord {
   babyId: string;
   category: HealthCategory;
   occurredAt: IsoDateTime;
-  name: string;
+  name?: string;
   purpose?: string;
   description?: string;
   doseValue?: number;
   doseUnit?: HealthDoseUnit;
   productName?: string;
   manufacturer?: string;
+  place?: string;
   provider?: string;
   note?: string;
   nextDueOn?: LocalDate;

@@ -54,12 +54,14 @@ async function assertPlausibleDate(baby: BabyScope, occurredAt: Date): Promise<v
 }
 
 const OPTIONAL_FIELDS = [
+  'name',
   'purpose',
   'description',
   'doseValue',
   'doseUnit',
   'productName',
   'manufacturer',
+  'place',
   'provider',
   'note',
   'nextDueOn',
@@ -85,7 +87,6 @@ export async function createRecord(
     babyId: baby.babyId,
     category: input.category,
     occurredAt: input.occurredAt,
-    name: input.name,
     ...optional,
     createdBy: family.userId,
   });
@@ -139,7 +140,6 @@ export async function updateRecord(
     doc.occurredAt = patch.occurredAt;
   }
   if (patch.category) doc.category = patch.category;
-  if (patch.name) doc.name = patch.name;
 
   for (const field of OPTIONAL_FIELDS) {
     const value = patch[field];
@@ -150,6 +150,7 @@ export async function updateRecord(
 
   const issues = healthRecordRuleIssues({
     category: doc.category as HealthCategory,
+    name: doc.name,
     occurredAt: doc.occurredAt,
     doseValue: doc.doseValue,
     doseUnit: doc.doseUnit,

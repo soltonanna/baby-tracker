@@ -122,7 +122,7 @@ describe('buildHealthRecordBody — a new record', () => {
       ok: true,
       body: {
         category: 'vaccination',
-        occurredAt: '2026-06-10T05:30:00.000Z',
+        occurredAt: '2026-06-10T08:00:00.000Z', // midday in Yerevan
         name: 'BCG',
         note: 'fine',
       },
@@ -184,6 +184,51 @@ describe('buildHealthRecordBody — a new record', () => {
     expect(
       buildHealthRecordBody(values({ date: '2026-05-01' }), context({ birthDate: '2026-06-01' })),
     ).toMatchObject({ ok: false, errors: { date: 'beforeBirth' } });
+  });
+});
+
+describe('buildHealthRecordBody — fields by category', () => {
+  it('needs no name for a checkup, and drops what its form does not show', () => {
+    const result = buildHealthRecordBody(
+      values({
+        category: 'checkup',
+        place: 'Polyclinic 5',
+        provider: 'Dr. A',
+        doseValue: 'typed before switching',
+        manufacturer: 'Maker',
+      }),
+      context(),
+    );
+    expect(result).toEqual({
+      ok: true,
+      body: {
+        category: 'checkup',
+        occurredAt: '2026-06-10T08:00:00.000Z', // midday in Yerevan
+        place: 'Polyclinic 5',
+        provider: 'Dr. A',
+      },
+    });
+  });
+
+  it('keeps the time of a medication', () => {
+    expect(
+      buildHealthRecordBody(values({ category: 'medication', name: 'Vitamin D' }), context()),
+    ).toMatchObject({ ok: true, body: { occurredAt: '2026-06-10T05:30:00.000Z' } });
+  });
+
+  it('asks for the kind of a lab test', () => {
+    expect(
+      buildHealthRecordBody(values({ category: 'lab_test', name: '' }), context()),
+    ).toMatchObject({ ok: false, errors: { name: 'labTestKindRequired' } });
+  });
+
+  it('keeps the old details and time of a checkup made with the long form', () => {
+    const original = record({ category: 'checkup', name: 'One month', purpose: 'Routine' });
+    const form = initialFormValues(original, { today: '2026-06-10', now: '09:30', timeZone: TZ });
+    expect(buildHealthRecordBody(form, context({ original }))).toMatchObject({
+      ok: true,
+      body: { name: 'One month', purpose: 'Routine', occurredAt: original.occurredAt },
+    });
   });
 });
 

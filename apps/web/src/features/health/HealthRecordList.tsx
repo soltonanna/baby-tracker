@@ -12,7 +12,7 @@ import { PencilIcon, TrashIcon } from '../../components/ui/icons.js';
 import { TextField } from '../../components/ui/TextField.js';
 import { queryKeys } from '../../services/queryKeys.js';
 import { deleteHealthRecord } from './api.js';
-import { NO_FILTER, filterRecords, localized, type HistoryFilter } from './healthModel.js';
+import { NO_FILTER, filterRecords, hasTime, localized, type HistoryFilter } from './healthModel.js';
 
 /**
  * The medical history, newest first, with a category and date filter. Filtering
@@ -149,9 +149,12 @@ function RecordRow({
   const questionId = useId();
   const [confirming, setConfirming] = useState(false);
 
+  const title = record.name ?? t(`health.categories.${record.category}`);
+
+  // Only a medication is asked for a time; the others are kept by day.
   const when = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'medium',
-    timeStyle: 'short',
+    ...(hasTime(record.category) ? { timeStyle: 'short' as const } : {}),
     timeZone,
   }).format(new Date(record.occurredAt));
   const day = (calendarDate: string): string =>
@@ -173,6 +176,16 @@ function RecordRow({
     }
   }
 
+  // Without a place, an older record may name the clinic here, not a doctor.
+  const provider =
+    record.provider === undefined ? null : (
+      <p className="text-sm text-ink">
+        {t(record.place !== undefined ? 'health.records.doctors' : 'health.records.provider', {
+          value: record.provider,
+        })}
+      </p>
+    );
+
   const linked = IMMUNIZATION_SCHEDULE.find((item) => item.key === record.scheduleKey);
   const linkedVaccine = IMMUNIZATION_VACCINES.find((item) => item.id === linked?.vaccineId);
 
@@ -180,13 +193,19 @@ function RecordRow({
     <li className="rounded-field border border-line bg-surface px-3 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-xs font-semibold tracking-wide text-tone-ink uppercase">
-            {t(`health.categories.${record.category}`)}
-          </p>
-          <p className="font-semibold break-words text-ink">{record.name}</p>
+          {record.name === undefined ? null : (
+            <p className="text-xs font-semibold tracking-wide text-tone-ink uppercase">
+              {t(`health.categories.${record.category}`)}
+            </p>
+          )}
+          <p className="font-semibold break-words text-ink">{title}</p>
           <time dateTime={record.occurredAt} className="block text-sm text-muted">
             {when}
           </time>
+          {record.place === undefined ? null : (
+            <p className="text-sm text-ink">{t('health.records.place', { value: record.place })}</p>
+          )}
+          {provider}
           {record.purpose === undefined ? null : (
             <p className="text-sm text-ink">
               {t('health.records.purpose', { value: record.purpose })}
@@ -213,11 +232,6 @@ function RecordRow({
               {t('health.records.manufacturer', { value: record.manufacturer })}
             </p>
           )}
-          {record.provider === undefined ? null : (
-            <p className="text-sm text-ink">
-              {t('health.records.provider', { value: record.provider })}
-            </p>
-          )}
           {linked && linkedVaccine ? (
             <p className="text-sm text-muted">
               {t('health.records.linked', {
@@ -230,7 +244,14 @@ function RecordRow({
           ) : null}
           {record.nextDueOn === undefined ? null : (
             <p className="text-sm font-medium text-tone-ink">
-              {t('health.records.nextDue', { date: day(record.nextDueOn) })}
+              {t(
+                record.category === 'vaccination'
+                  ? 'health.records.nextDue'
+                  : 'health.records.nextVisit',
+                {
+                  date: day(record.nextDueOn),
+                },
+              )}
             </p>
           )}
           {record.note === undefined ? null : <p className="text-sm text-muted">{record.note}</p>}
@@ -239,7 +260,7 @@ function RecordRow({
         {confirming ? null : (
           <div className="-my-1 flex shrink-0 items-center gap-1">
             <IconButton
-              label={t('health.list.edit', { name: record.name })}
+              label={t('health.list.edit', { name: title })}
               onClick={() => {
                 onEdit(record);
               }}
@@ -247,7 +268,7 @@ function RecordRow({
               <PencilIcon className="h-5 w-5" />
             </IconButton>
             <IconButton
-              label={t('health.list.delete', { name: record.name })}
+              label={t('health.list.delete', { name: title })}
               onClick={() => {
                 remove.reset();
                 setConfirming(true);

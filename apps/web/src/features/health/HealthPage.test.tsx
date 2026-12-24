@@ -175,14 +175,11 @@ describe('Records tab', () => {
     const actions = userEvent.setup();
 
     await actions.click(await screen.findByRole('button', { name: 'Add record' }));
-    await actions.type(
-      screen.getByLabelText('Name of the procedure or vaccination'),
-      'Hepatitis B',
-    );
+    await actions.type(screen.getByLabelText('Vaccination name'), 'Hepatitis B');
     await actions.type(screen.getByLabelText('Dose / volume'), '0.5');
     await actions.selectOptions(screen.getByLabelText('Unit'), 'ml');
-    await actions.type(screen.getByLabelText('Manufacturer'), 'Maker');
-    await actions.type(screen.getByLabelText('Doctor / clinic'), 'Clinic 5');
+    await actions.type(screen.getByLabelText(/^Place/), 'Clinic 5');
+    await actions.type(screen.getByLabelText('Doctor(s)'), 'Dr. A');
     await actions.click(screen.getByRole('button', { name: 'Save record' }));
 
     await waitFor(() => {
@@ -194,11 +191,67 @@ describe('Records tab', () => {
       name: 'Hepatitis B',
       doseValue: 0.5,
       doseUnit: 'ml',
-      manufacturer: 'Maker',
-      provider: 'Clinic 5',
+      place: 'Clinic 5',
+      provider: 'Dr. A',
     });
     expect(body).not.toHaveProperty('scheduleKey');
     expect(typeof body.occurredAt).toBe('string');
+  });
+
+  it('asks only for what each category needs', async () => {
+    stubApi();
+    renderPage(<HealthPage />, '/health?tab=records');
+    const actions = userEvent.setup();
+
+    await actions.click(await screen.findByRole('button', { name: 'Add record' }));
+    const form = screen.getByRole('button', { name: 'Save record' }).closest('form');
+    const fields = () =>
+      [...(form as HTMLElement).querySelectorAll('input:not([type=radio])')]
+        .map((input) => input.getAttribute('name'))
+        .join(' ');
+    const visit = 'place provider description nextDueOn note';
+    for (const [category, expected] of [
+      ['Vaccination', 'date name place provider doseValue productName nextDueOn note'],
+      ['Checkup', `date ${visit}`],
+      ['Procedure', `date name ${visit}`],
+      ['Medication', 'date time name provider doseValue description note'],
+      ['Other', `date name ${visit}`],
+      ['Lab test', `date name ${visit}`],
+    ] as const) {
+      await actions.click(screen.getByRole('radio', { name: category }));
+      expect(fields()).toBe(expected);
+    }
+
+    await actions.type(screen.getByLabelText('Kind of lab test'), 'Blood count');
+    await actions.type(screen.getByLabelText(/^Place/), 'Polyclinic 5');
+    await actions.type(screen.getByLabelText('Doctor(s)'), 'Dr. A, Dr. B');
+    await actions.click(screen.getByRole('button', { name: 'Save record' }));
+
+    await waitFor(() => {
+      expect(sent('POST', /\/health$/)).toHaveLength(1);
+    });
+    expect(sent('POST', /\/health$/)[0]?.body).toMatchObject({
+      category: 'lab_test',
+      name: 'Blood count',
+      place: 'Polyclinic 5',
+      provider: 'Dr. A, Dr. B',
+    });
+  });
+
+  it('shows a checkup without a name under its category', async () => {
+    const { name: _name, ...checkup } = record('r1', {
+      category: 'checkup',
+      place: 'Polyclinic 5',
+      provider: 'Dr. A',
+      nextDueOn: '2026-12-01',
+    });
+    stubApi({ records: [checkup] });
+    renderPage(<HealthPage />, '/health?tab=records');
+
+    expect(await screen.findByRole('button', { name: 'Edit Checkup' })).toBeDefined();
+    expect(screen.getByText('Place: Polyclinic 5')).toBeDefined();
+    expect(screen.getByText('Doctor(s): Dr. A')).toBeDefined();
+    expect(screen.getByText('Next visit: Dec 1, 2026')).toBeDefined();
   });
 
   it('explains what is wrong and sends nothing', async () => {
@@ -372,9 +425,7 @@ describe('Vaccinations tab', () => {
     );
     const select = screen.getByLabelText('Dose in the Armenian schedule') as HTMLSelectElement;
     expect(select.value).toBe('bcg-1');
-    expect(
-      (screen.getByLabelText('Name of the procedure or vaccination') as HTMLInputElement).value,
-    ).toContain('BCG');
+    expect((screen.getByLabelText('Vaccination name') as HTMLInputElement).value).toContain('BCG');
     // The dose is never filled in for the parent.
     expect((screen.getByLabelText('Dose / volume') as HTMLInputElement).value).toBe('');
 

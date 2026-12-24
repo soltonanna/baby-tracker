@@ -42,13 +42,17 @@ const doseValue = z
 export const healthRecordDataSchema = z.object({
   category: z.enum(HEALTH_CATEGORIES),
   occurredAt: z.coerce.date(),
-  name: z.string().trim().min(1, 'Enter a name').max(HEALTH_LIMITS.name),
+  /** Required for every category but a checkup — see `healthRecordRuleIssues`. */
+  name: z.string().trim().min(1, 'Enter a name').max(HEALTH_LIMITS.name).optional(),
   purpose: optionalText(HEALTH_LIMITS.text).optional(),
   description: optionalText(HEALTH_LIMITS.text).optional(),
   doseValue: doseValue.optional(),
   doseUnit: z.enum(HEALTH_DOSE_UNITS).optional(),
   productName: optionalText(HEALTH_LIMITS.name).optional(),
   manufacturer: optionalText(HEALTH_LIMITS.name).optional(),
+  /** Where it was done: a polyclinic, a medical centre. */
+  place: optionalText(HEALTH_LIMITS.name).optional(),
+  /** Who did it. Records from before `place` existed may name the clinic here too. */
   provider: optionalText(HEALTH_LIMITS.name).optional(),
   note: optionalText(HEALTH_LIMITS.note).optional(),
   nextDueOn: calendarDateSchema.optional(),
@@ -59,6 +63,7 @@ export const healthRecordDataSchema = z.object({
 /** The fields the cross-field rules read, whichever operation produced them. */
 interface HealthRuleSubject {
   category?: HealthCategory | undefined;
+  name?: string | null | undefined;
   occurredAt?: Date | undefined;
   doseValue?: number | null | undefined;
   doseUnit?: string | null | undefined;
@@ -75,6 +80,7 @@ const MS_PER_DAY = 86_400_000;
  * One function for every place that must agree: a create and an imported file
  * check the body, an edit checks the record as it *would be* after the patch.
  *
+ * - Every record has a name, except a checkup: its category already says what it is.
  * - A dose is a value and a unit together; one without the other is not a dose.
  * - `scheduleKey` belongs to a vaccination, and `catalogVersion` to a key.
  * - A follow-up cannot precede the event by more than a day (a day of slack,
@@ -84,6 +90,9 @@ export function healthRecordRuleIssues(
   record: HealthRuleSubject,
 ): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
+  if (record.category !== undefined && record.category !== 'checkup' && !record.name) {
+    issues.push({ path: 'name', message: 'Enter a name' });
+  }
   const hasValue = record.doseValue !== undefined && record.doseValue !== null;
   const hasUnit = record.doseUnit !== undefined && record.doseUnit !== null;
   if (hasValue !== hasUnit) {
@@ -129,13 +138,14 @@ export const updateHealthRecordSchema = z
   .object({
     category: healthRecordDataSchema.shape.category,
     occurredAt: healthRecordDataSchema.shape.occurredAt,
-    name: healthRecordDataSchema.shape.name,
+    name: healthRecordDataSchema.shape.name.unwrap().nullable(),
     purpose: healthRecordDataSchema.shape.purpose.unwrap().nullable(),
     description: healthRecordDataSchema.shape.description.unwrap().nullable(),
     doseValue: doseValue.nullable(),
     doseUnit: z.enum(HEALTH_DOSE_UNITS).nullable(),
     productName: healthRecordDataSchema.shape.productName.unwrap().nullable(),
     manufacturer: healthRecordDataSchema.shape.manufacturer.unwrap().nullable(),
+    place: healthRecordDataSchema.shape.place.unwrap().nullable(),
     provider: healthRecordDataSchema.shape.provider.unwrap().nullable(),
     note: healthRecordDataSchema.shape.note.unwrap().nullable(),
     nextDueOn: calendarDateSchema.nullable(),

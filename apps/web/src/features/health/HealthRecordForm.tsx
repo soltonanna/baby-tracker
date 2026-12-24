@@ -18,18 +18,24 @@ import {
   DOSE_UNITS,
   buildHealthRecordBody,
   initialFormValues,
+  hasTime,
   localDateOf,
   localTimeOf,
   localized,
+  showsField,
   type HealthFormErrors,
   type HealthFormField,
   type HealthFormValues,
+  type VaryingField,
 } from './healthModel.js';
 
 /**
  * Recording or editing one medical event.
  *
- * Optional everywhere except the category, the moment and the name. A dose is
+ * Each category shows only the fields it uses (`CATEGORY_FIELDS` in healthModel).
+ *
+ * Optional everywhere except the category, the moment and the name (a checkup
+ * needs no name). A dose is
  * only ever what the parent types from the label or the doctor's instruction —
  * the form shows the decree's stated volume as a hint on the schedule, never as
  * a value in the field. Choosing a dose from the Armenian schedule links the
@@ -99,7 +105,7 @@ export function HealthRecordForm({
   const queryClient = useQueryClient();
   const editing = record !== undefined;
 
-  /** A dose picked from the schedule fills in an empty name and purpose, never a dose. */
+  /** A dose picked from the schedule fills in an empty name, never a dose. */
   const withScheduledDefaults = (current: HealthFormValues, key: string): HealthFormValues => {
     const item = IMMUNIZATION_SCHEDULE.find((candidate) => candidate.key === key);
     const vaccine = IMMUNIZATION_VACCINES.find((candidate) => candidate.id === item?.vaccineId);
@@ -114,10 +120,6 @@ export function HealthRecordForm({
               total: item.totalDoses,
             })})`
           : current.name,
-      purpose:
-        current.purpose.trim() === ''
-          ? localized(vaccine.protectsAgainst, i18n.language)
-          : current.purpose,
     };
   };
 
@@ -171,6 +173,8 @@ export function HealthRecordForm({
   const scheduledDose = IMMUNIZATION_SCHEDULE.find((item) => item.key === values.scheduleKey);
   const retiredKey = values.scheduleKey !== '' && scheduledDose === undefined;
   const busy = save.isPending;
+  const timed = hasTime(values.category);
+  const shows = (field: VaryingField): boolean => showsField(field, values.category, record);
 
   function chooseScheduledDose(key: string): void {
     setValues((current) =>
@@ -211,7 +215,7 @@ export function HealthRecordForm({
           }}
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className={timed ? 'grid grid-cols-2 gap-3' : ''}>
           <TextField
             label={t('health.form.date')}
             type="date"
@@ -224,17 +228,19 @@ export function HealthRecordForm({
             disabled={busy}
             required
           />
-          <TextField
-            label={t('health.form.time')}
-            type="time"
-            name="time"
-            value={values.time}
-            onChange={(event) => {
-              set('time', event.target.value);
-            }}
-            disabled={busy}
-            required
-          />
+          {timed ? (
+            <TextField
+              label={t('health.form.time')}
+              type="time"
+              name="time"
+              value={values.time}
+              onChange={(event) => {
+                set('time', event.target.value);
+              }}
+              disabled={busy}
+              required
+            />
+          ) : null}
         </div>
 
         {values.category === 'vaccination' ? (
@@ -267,105 +273,36 @@ export function HealthRecordForm({
           </div>
         ) : null}
 
+        {shows('name') ? (
+          <TextField
+            label={t(`health.form.names.${values.category}`)}
+            name="name"
+            autoComplete="off"
+            maxLength={200}
+            value={values.name}
+            onChange={(event) => {
+              set('name', event.target.value);
+            }}
+            error={error('name')}
+            disabled={busy}
+            required
+          />
+        ) : null}
+        {shows('place') ? (
+          <TextField
+            label={t('health.form.place')}
+            name="place"
+            autoComplete="off"
+            maxLength={200}
+            value={values.place}
+            onChange={(event) => {
+              set('place', event.target.value);
+            }}
+            disabled={busy}
+          />
+        ) : null}
         <TextField
-          label={t('health.form.name')}
-          name="name"
-          autoComplete="off"
-          maxLength={200}
-          value={values.name}
-          onChange={(event) => {
-            set('name', event.target.value);
-          }}
-          error={error('name')}
-          disabled={busy}
-          required
-        />
-        <TextField
-          label={t('health.form.purpose')}
-          name="purpose"
-          autoComplete="off"
-          maxLength={1000}
-          value={values.purpose}
-          onChange={(event) => {
-            set('purpose', event.target.value);
-          }}
-          disabled={busy}
-        />
-        <TextField
-          label={t('health.form.description')}
-          name="description"
-          autoComplete="off"
-          maxLength={1000}
-          value={values.description}
-          onChange={(event) => {
-            set('description', event.target.value);
-          }}
-          disabled={busy}
-        />
-
-        <div className="space-y-1">
-          <div className="grid grid-cols-2 gap-3">
-            <TextField
-              label={t('health.form.doseValue')}
-              name="doseValue"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={values.doseValue}
-              onChange={(event) => {
-                set('doseValue', event.target.value);
-              }}
-              error={error('doseValue')}
-              disabled={busy}
-            />
-            <div className="space-y-1">
-              <Select
-                label={t('health.form.doseUnit')}
-                value={values.doseUnit}
-                disabled={busy}
-                onChange={(unit) => {
-                  set('doseUnit', unit as HealthFormValues['doseUnit']);
-                }}
-              >
-                <option value="">{t('health.form.doseUnitNone')}</option>
-                {DOSE_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {t(`health.units.${unit}`)}
-                  </option>
-                ))}
-              </Select>
-              {errors.doseUnit === undefined ? null : (
-                <p className="text-sm text-critical">{error('doseUnit')}</p>
-              )}
-            </div>
-          </div>
-          <p className="text-sm text-muted">{t('health.form.doseHint')}</p>
-        </div>
-
-        <TextField
-          label={t('health.form.productName')}
-          name="productName"
-          autoComplete="off"
-          maxLength={200}
-          value={values.productName}
-          onChange={(event) => {
-            set('productName', event.target.value);
-          }}
-          disabled={busy}
-        />
-        <TextField
-          label={t('health.form.manufacturer')}
-          name="manufacturer"
-          autoComplete="off"
-          maxLength={200}
-          value={values.manufacturer}
-          onChange={(event) => {
-            set('manufacturer', event.target.value);
-          }}
-          disabled={busy}
-        />
-        <TextField
-          label={t('health.form.provider')}
+          label={t('health.form.doctors')}
           name="provider"
           autoComplete="off"
           maxLength={200}
@@ -375,17 +312,113 @@ export function HealthRecordForm({
           }}
           disabled={busy}
         />
-        <TextField
-          label={t('health.form.nextDueOn')}
-          type="date"
-          name="nextDueOn"
-          value={values.nextDueOn}
-          onChange={(event) => {
-            set('nextDueOn', event.target.value);
-          }}
-          error={error('nextDueOn')}
-          disabled={busy}
-        />
+        {shows('doseValue') ? (
+          <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-3">
+              <TextField
+                label={t('health.form.doseValue')}
+                name="doseValue"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={values.doseValue}
+                onChange={(event) => {
+                  set('doseValue', event.target.value);
+                }}
+                error={error('doseValue')}
+                disabled={busy}
+              />
+              <div className="space-y-1">
+                <Select
+                  label={t('health.form.doseUnit')}
+                  value={values.doseUnit}
+                  disabled={busy}
+                  onChange={(unit) => {
+                    set('doseUnit', unit as HealthFormValues['doseUnit']);
+                  }}
+                >
+                  <option value="">{t('health.form.doseUnitNone')}</option>
+                  {DOSE_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {t(`health.units.${unit}`)}
+                    </option>
+                  ))}
+                </Select>
+                {errors.doseUnit === undefined ? null : (
+                  <p className="text-sm text-critical">{error('doseUnit')}</p>
+                )}
+              </div>
+            </div>
+            <p className="text-sm text-muted">{t('health.form.doseHint')}</p>
+          </div>
+        ) : null}
+        {shows('productName') ? (
+          <TextField
+            label={t('health.form.productName')}
+            name="productName"
+            autoComplete="off"
+            maxLength={200}
+            value={values.productName}
+            onChange={(event) => {
+              set('productName', event.target.value);
+            }}
+            disabled={busy}
+          />
+        ) : null}
+        {shows('manufacturer') ? (
+          <TextField
+            label={t('health.form.manufacturer')}
+            name="manufacturer"
+            autoComplete="off"
+            maxLength={200}
+            value={values.manufacturer}
+            onChange={(event) => {
+              set('manufacturer', event.target.value);
+            }}
+            disabled={busy}
+          />
+        ) : null}
+        {shows('purpose') ? (
+          <TextField
+            label={t('health.form.purpose')}
+            name="purpose"
+            autoComplete="off"
+            maxLength={1000}
+            value={values.purpose}
+            onChange={(event) => {
+              set('purpose', event.target.value);
+            }}
+            disabled={busy}
+          />
+        ) : null}
+        {shows('description') ? (
+          <TextField
+            label={t('health.form.description')}
+            name="description"
+            autoComplete="off"
+            maxLength={1000}
+            value={values.description}
+            onChange={(event) => {
+              set('description', event.target.value);
+            }}
+            disabled={busy}
+          />
+        ) : null}
+        {shows('nextDueOn') ? (
+          <TextField
+            label={t(
+              values.category === 'vaccination' ? 'health.form.nextDueOn' : 'health.form.nextVisit',
+            )}
+            type="date"
+            name="nextDueOn"
+            value={values.nextDueOn}
+            onChange={(event) => {
+              set('nextDueOn', event.target.value);
+            }}
+            error={error('nextDueOn')}
+            disabled={busy}
+          />
+        ) : null}
         <TextField
           label={t('health.form.note')}
           name="note"

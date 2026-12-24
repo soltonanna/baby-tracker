@@ -143,6 +143,25 @@ describe('POST .../health', () => {
     expect(response.status).toBe(201);
   });
 
+  it('stores a checkup with a place and no name, and asks for one when the category changes', async () => {
+    const parent = await withBaby();
+    const response = await add(parent, {
+      category: 'checkup',
+      occurredAt: '2026-06-20T09:00:00.000Z',
+      place: 'Polyclinic 5',
+      provider: 'Dr. A, Dr. B',
+    });
+    expect(response.status).toBe(201);
+    expect(response.body.record).toMatchObject({ place: 'Polyclinic 5', provider: 'Dr. A, Dr. B' });
+    expect(response.body.record).not.toHaveProperty('name');
+
+    const id = response.body.record.id as string;
+    expect((await patch(parent, id, { category: 'lab_test' })).status).toBe(422);
+    const lab = await patch(parent, id, { category: 'lab_test', name: 'Blood count' });
+    expect(lab.status).toBe(200);
+    expect((await patch(parent, id, { name: null })).status).toBe(422);
+  });
+
   it('keeps an unknown schedule key as written — the catalog may change later', async () => {
     const parent = await withBaby();
     const response = await add(parent, {

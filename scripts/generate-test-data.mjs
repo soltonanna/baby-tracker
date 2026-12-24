@@ -412,11 +412,9 @@ function generateHealth(baby) {
       category: 'vaccination',
       occurredAt,
       name: `${vaccine.abbreviation.en}, dose ${item.dose}`,
-      purpose: vaccine.protectsAgainst.en,
       ...(item.administration ? { doseValue: item.administration.volumeMl, doseUnit: 'ml' } : {}),
       productName: 'Test product (fictional)',
-      manufacturer: 'Test Manufacturer',
-      provider: item.dueAge.days === 0 ? 'Test Maternity Hospital' : 'Test Polyclinic No. 5',
+      place: item.dueAge.days === 0 ? 'Test Maternity Hospital' : 'Test Polyclinic No. 5',
       ...(nextItem ? { nextDueOn: shared.addAge(BIRTH, nextItem.dueAge) } : {}),
       scheduleKey: item.key,
       catalogVersion: shared.IMMUNIZATION_CATALOG_VERSION,
@@ -426,9 +424,9 @@ function generateHealth(baby) {
   push({
     category: 'checkup',
     occurredAt: iso(atLocal(shared.addLocalDays(BIRTH, 30), 10)),
-    name: 'One-month paediatric checkup',
-    purpose: 'Routine check of weight, feeding and development',
-    provider: 'Test Polyclinic No. 5',
+    place: 'Test Polyclinic No. 5',
+    provider: 'Test Paediatrician',
+    description: 'One-month check of weight, feeding and development',
     note: 'Test data.',
     nextDueOn: shared.addLocalDays(BIRTH, 60),
   });
@@ -437,23 +435,23 @@ function generateHealth(baby) {
     occurredAt: iso(atLocal(shared.addLocalDays(BIRTH, 45), 9)),
     name: 'Complete blood count',
     description: 'Taken at the polyclinic laboratory.',
-    provider: 'Test Laboratory',
+    place: 'Test Laboratory',
+    provider: 'Test Paediatrician',
   });
   if (baby.id === 'boy') {
     push({
       category: 'procedure',
       occurredAt: iso(atLocal(shared.addLocalDays(BIRTH, 70), 12)),
       name: 'Hip ultrasound',
-      purpose: 'Screening of the hip joints',
-      provider: 'Test Diagnostic Centre',
+      description: 'Screening of the hip joints',
+      place: 'Test Diagnostic Centre',
     });
   }
   push({
     category: 'medication',
     occurredAt: iso(atLocal(shared.addLocalDays(BIRTH, 20), 20)),
     name: 'Vitamin D drops',
-    purpose: 'As advised by the paediatrician',
-    productName: 'Test vitamin D (fictional)',
+    provider: 'Test Paediatrician',
     note: 'Dose as instructed by the doctor; not recorded here.',
   });
 }
