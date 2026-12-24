@@ -211,9 +211,12 @@ until step 3.
    - login answers with a `Set-Cookie: refresh_token` header (staying signed in
      only works after step 3, because `/auth/refresh` still trusts the old origin);
    - saving an entry and importing a large data file work;
-   - the auth rate limits count each visitor separately. If they do not, review
-     `TRUST_PROXY`: a wrong value makes all users share one limit, or lets a
-     client fake its address.
+   - the auth rate limits count each visitor separately: the `pk` value in the
+     `RateLimit-Policy` header of `/auth/refresh` must be the same through both
+     addresses, and different on another network. If it is not, Render's proxies
+     have changed; review `TRUST_PROXY` and `SITE_PROXY_IPS`
+     (`apps/api/src/lib/trustProxy.ts`). Too low a value makes visitors share a
+     limit; too high a value lets a client fake its address.
 3. Switch, in `render.yaml`: `CORS_ORIGIN` = the new address (no trailing slash)
    and `COOKIE_SAMESITE` = `lax`. Everyone signs in once more, on the new
    address. The GitHub Pages address stops working.

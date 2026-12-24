@@ -32,8 +32,13 @@ services:
         value: none
       - key: COOKIE_SECURE
         value: 'true'
+      # Measured on Render: two proxies of its own and Cloudflare.
       - key: TRUST_PROXY
-        value: '1'
+        value: '3'
+      # The address baby-tracker-web calls the API from. If login limits become
+      # shared between its visitors, this has changed; see README → Deployment.
+      - key: SITE_PROXY_IPS
+        value: 74.220.48.248
 
   # Serves the web app and passes /api/* on to the API, so the browser sees one
   # site and Safari keeps the refresh cookie. VITE_API_URL and VITE_BASE_PATH

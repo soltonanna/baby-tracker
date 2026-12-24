@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { createProxyTrust } from './lib/trustProxy.js';
 import { apiRouter } from './routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
@@ -17,7 +18,7 @@ export function createApp(): Express {
 
   app.disable('x-powered-by');
   if (env.TRUST_PROXY > 0) {
-    app.set('trust proxy', env.TRUST_PROXY);
+    app.set('trust proxy', createProxyTrust(env.TRUST_PROXY, env.SITE_PROXY_IPS));
   }
   app.use(helmet());
   // `credentials: true` is required by decision D6 — the refresh token travels

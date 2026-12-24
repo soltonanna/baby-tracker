@@ -439,3 +439,14 @@ Not deployed.
   from before this change refuses a file with a nameless checkup.
 - **Day only.** Only a medication asks for a time. A new record of any other
   category is stored at local midday, and the list shows only the date.
+
+---
+
+## Login limits count each visitor again (2026-12-24)
+
+`TRUST_PROXY=1` was wrong on Render: `req.ip` was an internal address, so
+visitors shared one auth rate limit. Measured with a temporary endpoint (removed
+again): 3 proxies when the API is called directly, 6 through `baby-tracker-web`.
+`lib/trustProxy.ts` trusts 3, and 3 more only when the request comes from the
+static site's proxy (`SITE_PROXY_IPS`). Render does not document that address;
+if it changes, visitors of the static site share a limit until it is updated.

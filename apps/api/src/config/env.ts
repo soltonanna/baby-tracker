@@ -33,6 +33,20 @@ const EnvSchema = z.object({
    * shared by all users.
    */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /**
+   * Addresses of the static site's proxy, separated by commas. Requests from
+   * them passed through as many proxies again (see `lib/trustProxy.ts`).
+   */
+  SITE_PROXY_IPS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((ip) => ip.trim())
+        .filter((ip) => ip !== ''),
+    )
+    .pipe(z.array(z.union([z.ipv4(), z.ipv6()]))),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
