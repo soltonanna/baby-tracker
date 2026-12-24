@@ -183,6 +183,13 @@ twice: first with the new code, then with the new settings.
    `render.yaml`: the API's address in the `/api/*` rule, and the web app's in
    `CORS_ORIGIN` (no trailing slash).
 
+### Forgotten password
+
+The app has no "forgot password" flow yet. The owner of the database can set a new
+password with `npm run reset-password`. It asks for the MongoDB connection string
+(Render → baby-tracker-api → Environment → `MONGODB_URI`) and the new password,
+hides both, and signs the account out on every device. Nothing else is changed.
+
 ### Known limitations of this setup
 
 - **Render free tier sleeps** after 15 minutes idle; the first request after
