@@ -25,6 +25,7 @@
   },
   "auth": {
     "restoring": "Restoring your session…",
+    "serverStarting": "The server is starting. This can take up to a minute — please keep this page open.",
     "signedInAs": "Signed in as {{name}}",
     "logout": "Sign out",
     "loggingOut": "Signing out…",
@@ -53,6 +54,7 @@
       "emailTaken": "That email address already has an account.",
       "tooManyAttempts": "Too many attempts. Please wait a little and try again.",
       "validationFailed": "Please check the fields below.",
+      "serverUnavailable": "The server is not answering right now. Please check your connection and try again in a minute.",
       "unexpected": "Something went wrong. Please try again."
     }
   },

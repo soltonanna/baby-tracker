@@ -24,6 +24,9 @@ const USER = { id: 'u1', email: 'anahit@example.com', displayName: 'Anahit' };
 let fetchMock: ReturnType<typeof vi.fn>;
 const requestedPaths = (): string[] => fetchMock.mock.calls.map((call) => String(call[0]));
 
+/** The answer to the health check that sign-in and registration wait for. */
+const serverIsUp = () => fetchMock.mockResolvedValueOnce(json(200, { status: 'ok' }));
+
 beforeEach(() => {
   resetSession();
   resetRefreshState();
@@ -38,6 +41,7 @@ afterEach(() => {
 
 describe('registerAccount / loginAccount', () => {
   it('keeps the access token in memory and returns the user', async () => {
+    serverIsUp();
     fetchMock.mockResolvedValueOnce(json(201, { user: USER, accessToken: 'a1', expiresIn: 900 }));
 
     await expect(registerAccount({} as never)).resolves.toEqual(USER);
@@ -45,6 +49,7 @@ describe('registerAccount / loginAccount', () => {
   });
 
   it('signs in and stores the token', async () => {
+    serverIsUp();
     fetchMock.mockResolvedValueOnce(json(200, { user: USER, accessToken: 'a2', expiresIn: 900 }));
 
     await expect(loginAccount({} as never)).resolves.toEqual(USER);
@@ -52,6 +57,7 @@ describe('registerAccount / loginAccount', () => {
   });
 
   it('leaves no token behind when the credentials are rejected', async () => {
+    serverIsUp();
     fetchMock.mockResolvedValueOnce(json(401, errorBody('INVALID_CREDENTIALS')));
 
     await expect(loginAccount({} as never)).rejects.toMatchObject({
@@ -61,12 +67,56 @@ describe('registerAccount / loginAccount', () => {
   });
 
   it('rejects an unusable success body rather than pretending to be signed in', async () => {
+    serverIsUp();
     fetchMock.mockResolvedValueOnce(json(200, { nonsense: true }));
 
     await expect(loginAccount({} as never)).rejects.toMatchObject({
       code: 'UNEXPECTED_RESPONSE',
     });
     expect(getAccessToken()).toBeNull();
+  });
+
+  it('waits for a sleeping server, then sends the password exactly once', async () => {
+    vi.useFakeTimers();
+    const readyAt = Date.now() + 60_000;
+    fetchMock.mockImplementation((input: unknown) => {
+      if (Date.now() < readyAt) {
+        // What the host shows while it starts the server.
+        return Promise.resolve(
+          new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }),
+        );
+      }
+      return Promise.resolve(
+        String(input).endsWith('/health')
+          ? json(200, { status: 'ok' })
+          : json(200, { user: USER, accessToken: 'a3', expiresIn: 900 }),
+      );
+    });
+
+    const signedIn = loginAccount({} as never);
+    await vi.runAllTimersAsync();
+
+    await expect(signedIn).resolves.toEqual(USER);
+    expect(requestedPaths().filter((path) => path.endsWith('/auth/login'))).toHaveLength(1);
+  });
+
+  it('never sends the password when the server stays unreachable', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const outcome = expect(loginAccount({} as never)).rejects.toThrow('Failed to fetch');
+    await vi.runAllTimersAsync();
+
+    await outcome;
+    expect(requestedPaths().every((path) => path.endsWith('/health'))).toBe(true);
+  });
+
+  it('does not repeat a registration whose answer was lost', async () => {
+    serverIsUp();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(registerAccount({} as never)).rejects.toThrow('Failed to fetch');
+    expect(requestedPaths()).toEqual(['/api/v1/health', '/api/v1/auth/register']);
   });
 });
 

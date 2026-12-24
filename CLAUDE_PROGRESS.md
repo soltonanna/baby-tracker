@@ -459,3 +459,13 @@ Live at https://baby-tracker-web-hbnt.onrender.com, with `/api/*` passed on to t
 API, so the refresh cookie is first-party (`SameSite=Lax`). Confirmed on an iPhone:
 Safari stays signed in. The GitHub Pages workflow and `VITE_BASE_PATH` are removed.
 Still unconfirmed: what a client sees while the sleeping API starts on Render.
+
+---
+
+## Sign-in waits for a sleeping server (2026-12-24)
+
+Sign-in and registration first wait for `GET /health` (up to 75 seconds), then send
+their request once, so waiting never uses up the rate limit or registers twice.
+After 3 seconds the form says that the server is starting. If it never answers, the
+message is "not answering" instead of "something went wrong". The Russian and
+Armenian texts are not reviewed by a native speaker.

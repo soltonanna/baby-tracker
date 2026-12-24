@@ -45,30 +45,14 @@ function acceptAuthResponse(response: AuthResponse): PublicUser {
   return user;
 }
 
-export async function registerAccount(input: RegisterInput): Promise<PublicUser> {
-  return acceptAuthResponse(await post<AuthResponse>('/auth/register', input));
-}
-
-export async function loginAccount(input: LoginInput): Promise<PublicUser> {
-  return acceptAuthResponse(await post<AuthResponse>('/auth/login', input));
-}
-
-export async function fetchCurrentUser(): Promise<PublicUser> {
-  const { user } = await apiFetch<MeResponse>('/auth/me');
-  if (!isUser(user)) {
-    throw unusableResponse('user');
-  }
-  return user;
-}
-
 /**
- * Waits between attempts to restore a session: 75 seconds in total, because the
+ * Waits between attempts to reach the server: 75 seconds in total, because the
  * hosted API sleeps when idle and can take about a minute to start.
  */
-const RESTORE_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 15_000, 15_000, 15_000];
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 15_000, 15_000, 15_000];
 
 async function retryTemporaryFailures<T>(run: () => Promise<T>): Promise<T> {
-  for (const delay of RESTORE_RETRY_DELAYS_MS) {
+  for (const delay of RETRY_DELAYS_MS) {
     try {
       return await run();
     } catch (error) {
@@ -79,6 +63,33 @@ async function retryTemporaryFailures<T>(run: () => Promise<T>): Promise<T> {
     }
   }
   return run();
+}
+
+/**
+ * Waits until the API answers, for the forms that must send their request once:
+ * a repeated sign-in would count against the rate limit, and a repeated
+ * registration whose first answer was lost would report the email as taken.
+ */
+async function waitForServer(): Promise<void> {
+  await retryTemporaryFailures(() => apiFetch<unknown>('/health', { cache: 'no-store' }));
+}
+
+export async function registerAccount(input: RegisterInput): Promise<PublicUser> {
+  await waitForServer();
+  return acceptAuthResponse(await post<AuthResponse>('/auth/register', input));
+}
+
+export async function loginAccount(input: LoginInput): Promise<PublicUser> {
+  await waitForServer();
+  return acceptAuthResponse(await post<AuthResponse>('/auth/login', input));
+}
+
+export async function fetchCurrentUser(): Promise<PublicUser> {
+  const { user } = await apiFetch<MeResponse>('/auth/me');
+  if (!isUser(user)) {
+    throw unusableResponse('user');
+  }
+  return user;
 }
 
 /**

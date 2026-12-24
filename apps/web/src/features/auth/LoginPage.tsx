@@ -8,6 +8,7 @@ import { useAuth } from './AuthContext.js';
 import { AuthLayout } from './AuthLayout.js';
 import { fieldErrorsFromApiError, fieldErrorsFromZod, type FormErrors } from './formErrors.js';
 import { AFTER_LOGIN_PATH } from './routeAccess.js';
+import { ServerStartingNotice } from './ServerStartingNotice.js';
 
 const NO_ERRORS: FormErrors = { fields: {} };
 
@@ -91,6 +92,7 @@ export function LoginPage() {
         <Button type="submit" fullWidth disabled={submitting}>
           {submitting ? t('auth.login.submitting') : t('auth.login.submit')}
         </Button>
+        {submitting ? <ServerStartingNotice /> : null}
       </form>
 
       <p className="mt-4 text-center text-sm text-muted">

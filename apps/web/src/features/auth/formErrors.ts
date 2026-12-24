@@ -1,5 +1,5 @@
 import type { ZodError } from 'zod';
-import { ApiError } from '../../services/apiClient.js';
+import { ApiError, isTemporaryFailure } from '../../services/apiClient.js';
 
 /**
  * Turns validation failures — from the shared Zod schemas client-side, or from
@@ -42,14 +42,12 @@ export function fieldErrorsFromZod(error: ZodError): FormErrors {
  * does not reveal.
  */
 export function fieldErrorsFromApiError(error: unknown): FormErrors {
-  if (!(error instanceof ApiError)) {
-    return { ...EMPTY, messageKey: 'auth.errors.unexpected' };
-  }
+  const code = error instanceof ApiError ? error.code : undefined;
 
-  switch (error.code) {
+  switch (code) {
     case 'VALIDATION_FAILED':
       return {
-        fields: fieldsFromValidationDetails(error.details),
+        fields: fieldsFromValidationDetails((error as ApiError).details),
         messageKey: 'auth.errors.validationFailed',
       };
     case 'EMAIL_TAKEN':
@@ -58,8 +56,16 @@ export function fieldErrorsFromApiError(error: unknown): FormErrors {
       return { fields: {}, messageKey: 'auth.errors.invalidCredentials' };
     case 'TOO_MANY_ATTEMPTS':
       return { fields: {}, messageKey: 'auth.errors.tooManyAttempts' };
-    default:
+    // The API did answer, so "not answering" would be wrong.
+    case 'INTERNAL_ERROR':
       return { fields: {}, messageKey: 'auth.errors.unexpected' };
+    default:
+      return {
+        ...EMPTY,
+        messageKey: isTemporaryFailure(error)
+          ? 'auth.errors.serverUnavailable'
+          : 'auth.errors.unexpected',
+      };
   }
 }
 

@@ -59,7 +59,15 @@ describe('fieldErrorsFromApiError', () => {
     expect(fieldErrorsFromApiError(new ApiError(500, 'INTERNAL_ERROR', 'x')).messageKey).toBe(
       'auth.errors.unexpected',
     );
-    expect(fieldErrorsFromApiError(new Error('offline')).messageKey).toBe('auth.errors.unexpected');
+    expect(fieldErrorsFromApiError(new Error('bug')).messageKey).toBe('auth.errors.unexpected');
+  });
+
+  it.each([
+    ['no connection', new TypeError('Failed to fetch')],
+    ['the loading page of the host', new ApiError(200, 'NOT_FROM_API', 'starting')],
+    ['a server fault', new ApiError(503, 'UNEXPECTED_ERROR', 'unavailable')],
+  ])('says the server is unavailable for %s', (_name, error) => {
+    expect(fieldErrorsFromApiError(error).messageKey).toBe('auth.errors.serverUnavailable');
   });
 
   it('ignores malformed validation details instead of throwing', () => {
