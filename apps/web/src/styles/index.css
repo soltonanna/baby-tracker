@@ -204,6 +204,64 @@ body {
   background-color: var(--color-canvas);
   /* Avoid rubber-band scrolling behind the fixed bottom navigation. */
   overscroll-behavior-y: none;
+  /* Keeps content clear of the notch when the phone is held sideways. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@layer base {
+  /* A fieldset is by default never narrower than its content, so one wide
+     child would push it past the edge of the screen. */
+  fieldset {
+    min-width: 0;
+  }
+
+  /*
+   * iOS Safari draws date and time inputs as a native control with its own
+   * minimum width, which ignores `width: 100%`: two side by side overlap, and
+   * one alone can leave the screen. Dropping the native appearance makes them
+   * size like any other field; tapping still opens the system picker.
+   */
+  input[type='date'],
+  input[type='time'] {
+    -webkit-appearance: none;
+    appearance: none;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* iOS centres the value, and gives an empty one no height. */
+  input::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    text-align: left;
+  }
+}
+
+/*
+ * Two short fields side by side, one under the other when there is no room for
+ * a full date ("28 դեկ, 2026 թ.") in each. The subgrid lines the inputs up when
+ * one label wraps to more lines than the other: every direct child is a
+ * `TextField`, whose label, input, hint and error take one row each.
+ */
+@utility field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  column-gap: 0.75rem;
+  /* Cancels the last row's padding, which is the gap between stacked fields. */
+  margin-bottom: -0.75rem;
+
+  & > * {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 0.75rem;
+  }
+
+  & > * > label {
+    align-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

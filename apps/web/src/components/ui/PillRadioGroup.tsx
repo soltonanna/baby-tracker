@@ -38,7 +38,9 @@ export function PillRadioGroup<Value extends string>({
   return (
     <fieldset className="space-y-1" disabled={disabled}>
       <legend className="mb-1 block text-sm font-medium text-ink">{legend}</legend>
-      <div className={`grid gap-2 ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {/* Flex rather than grid: a pill whose longest word does not fit its
+          column wraps to the next row instead of spilling over its border. */}
+      <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -46,6 +48,7 @@ export function PillRadioGroup<Value extends string>({
               key={option.value}
               className={[
                 'min-h-touch flex cursor-pointer items-center justify-center rounded-full',
+                columns === 3 ? 'flex-[1_1_30%]' : 'flex-[1_1_45%]',
                 'border px-2 text-center text-sm leading-tight font-medium',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
                 'has-[:focus-visible]:outline-tone',

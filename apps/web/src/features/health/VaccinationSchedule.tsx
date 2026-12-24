@@ -224,8 +224,10 @@ function ScheduleRow({
 
   return (
     <li className="rounded-field border border-line bg-surface px-3 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
+      {/* The status badge moves above the text, not below, when they cannot share
+          a row; in a reversed wrap, `items-end` is the top edge. */}
+      <div className="flex flex-wrap-reverse items-end justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_8rem] space-y-0.5">
           <p className="font-semibold break-words text-ink">
             {abbreviation} <span className="font-normal text-muted">· {doseLabel}</span>
           </p>

@@ -29,7 +29,7 @@ export function BottomNav() {
     >
       <ul className="mx-auto flex max-w-screen-sm">
         {ITEMS.map((item) => (
-          <li key={item.to} className="flex-1">
+          <li key={item.to} className="flex-auto">
             <NavLink
               to={item.to}
               end={item.to === '/'}

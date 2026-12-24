@@ -44,7 +44,7 @@ export function HealthPage() {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label={t('health.tabs.label')} className="grid grid-cols-3 gap-2">
+      <div role="tablist" aria-label={t('health.tabs.label')} className="flex gap-2">
         {TABS.map((candidate) => {
           const selected = candidate === tab;
           return (
@@ -59,7 +59,7 @@ export function HealthPage() {
                 setParams(candidate === 'growth' ? {} : { tab: candidate }, { replace: true });
               }}
               className={[
-                'min-h-touch rounded-full border px-2 text-sm font-medium',
+                'min-h-touch min-w-0 flex-auto rounded-full border px-2 text-sm font-medium max-[359px]:text-xs',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tone',
                 selected
                   ? 'border-tone bg-tone-soft text-tone-ink'

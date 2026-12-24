@@ -9,6 +9,7 @@ import {
 } from '@baby-tracker/shared';
 import { Button } from '../../components/ui/Button.js';
 import { PencilIcon, TrashIcon } from '../../components/ui/icons.js';
+import { FieldPair } from '../../components/ui/FieldPair.js';
 import { TextField } from '../../components/ui/TextField.js';
 import { queryKeys } from '../../services/queryKeys.js';
 import { deleteHealthRecord } from './api.js';
@@ -77,7 +78,7 @@ export function HealthRecordList({
             );
           })}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <FieldPair>
           <TextField
             label={t('health.filters.from')}
             type="date"
@@ -98,7 +99,7 @@ export function HealthRecordList({
               setFilter((current) => ({ ...current, to: event.target.value }));
             }}
           />
-        </div>
+        </FieldPair>
         {filtering ? (
           <Button
             variant="quiet"
@@ -192,7 +193,7 @@ function RecordRow({
   return (
     <li className="rounded-field border border-line bg-surface px-3 py-3">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 space-y-0.5 wrap-anywhere">
           {record.name === undefined ? null : (
             <p className="text-xs font-semibold tracking-wide text-tone-ink uppercase">
               {t(`health.categories.${record.category}`)}

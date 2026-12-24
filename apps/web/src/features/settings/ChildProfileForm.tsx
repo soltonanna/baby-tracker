@@ -24,6 +24,7 @@ import {
 } from '@baby-tracker/shared';
 import { Button } from '../../components/ui/Button.js';
 import { Card } from '../../components/ui/Card.js';
+import { FieldPair } from '../../components/ui/FieldPair.js';
 import { TextField } from '../../components/ui/TextField.js';
 import { queryKeys } from '../../services/queryKeys.js';
 import { createBaby, updateBaby } from '../tracker/api.js';
@@ -363,9 +364,9 @@ export function ChildProfileForm({
           disabled={busy}
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <FieldPair>
           <TextField
-            label={`${t('today.baby.birthDate')}${optional}`}
+            label={t('today.baby.birthDate')}
             type="date"
             name="birthDate"
             value={birthDate}
@@ -386,7 +387,7 @@ export function ChildProfileForm({
             error={errors.birthTime}
             disabled={busy}
           />
-        </div>
+        </FieldPair>
 
         <fieldset className="space-y-1" disabled={busy}>
           <legend className="mb-1 block text-sm font-medium text-ink">
@@ -401,7 +402,7 @@ export function ChildProfileForm({
                   data-tone={GENDER_TONE[choice === '' ? 'unspecified' : choice]}
                   className={[
                     'min-h-touch flex cursor-pointer items-center justify-center rounded-full',
-                    'border px-3 text-center text-base font-medium',
+                    'border px-2 text-center text-base leading-tight font-medium',
                     'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
                     'has-[:focus-visible]:outline-tone',
                     selected
@@ -426,38 +427,34 @@ export function ChildProfileForm({
           </div>
         </fieldset>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <TextField
-              label={`${t('childProfile.form.birthWeight', { unit: units.weight })}${optional}`}
-              name="birthWeight"
-              inputMode="decimal"
-              autoComplete="off"
-              value={weight}
-              onChange={(changeEvent) => {
-                setWeight(changeEvent.target.value);
-              }}
-              error={errors.weight}
-              disabled={busy}
-            />
-            {weightHint ? <p className="text-sm text-muted">{weightHint}</p> : null}
-          </div>
-          <div className="space-y-1">
-            <TextField
-              label={`${t('childProfile.form.birthLength', { unit: units.length })}${optional}`}
-              name="birthLength"
-              inputMode="decimal"
-              autoComplete="off"
-              value={length}
-              onChange={(changeEvent) => {
-                setLength(changeEvent.target.value);
-              }}
-              error={errors.length}
-              disabled={busy}
-            />
-            {lengthHint ? <p className="text-sm text-muted">{lengthHint}</p> : null}
-          </div>
-        </div>
+        <FieldPair>
+          <TextField
+            label={`${t('childProfile.form.birthWeight', { unit: units.weight })}${optional}`}
+            name="birthWeight"
+            inputMode="decimal"
+            autoComplete="off"
+            value={weight}
+            onChange={(changeEvent) => {
+              setWeight(changeEvent.target.value);
+            }}
+            error={errors.weight}
+            disabled={busy}
+            hint={weightHint}
+          />
+          <TextField
+            label={`${t('childProfile.form.birthLength', { unit: units.length })}${optional}`}
+            name="birthLength"
+            inputMode="decimal"
+            autoComplete="off"
+            value={length}
+            onChange={(changeEvent) => {
+              setLength(changeEvent.target.value);
+            }}
+            error={errors.length}
+            disabled={busy}
+            hint={lengthHint}
+          />
+        </FieldPair>
 
         <div className="space-y-1">
           <label htmlFor="child-notes" className="block text-sm font-medium text-ink">

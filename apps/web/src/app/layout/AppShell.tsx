@@ -29,10 +29,15 @@ export function AppShell() {
           and its sign-out beneath: on a phone the two rows never crowd each
           other, and the switchers sit in the same place on every screen. */}
       <header className="mx-auto max-w-screen-sm space-y-1 px-4 pt-4 pb-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <BabyBadge size="sm" />
-            <h1 className="truncate text-xl font-semibold text-ink">{t('app.name')}</h1>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* The smallest phones have room for the name or the mark, not both. */}
+            <span className="flex shrink-0 max-[359px]:hidden">
+              <BabyBadge size="sm" />
+            </span>
+            <h1 className="truncate text-xl font-semibold text-ink max-[359px]:text-lg">
+              {t('app.name')}
+            </h1>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <PreferenceSwitchers />

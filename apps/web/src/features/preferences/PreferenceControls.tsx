@@ -41,7 +41,9 @@ function CompactSelect({ label, value, onChange, display, options }: CompactSele
   return (
     <div
       className={[
-        'relative inline-flex min-h-touch items-center gap-1 rounded-full',
+        // Clipped, because the select inside is as wide as its longest option in
+        // some languages and would otherwise make the whole page scroll sideways.
+        'relative inline-flex min-h-touch min-w-touch items-center justify-center overflow-hidden gap-1 rounded-full',
         'border border-line bg-surface px-3 text-sm font-semibold text-ink',
         'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
         'has-[:focus-visible]:outline-tone',
@@ -50,7 +52,7 @@ function CompactSelect({ label, value, onChange, display, options }: CompactSele
       <span aria-hidden="true" className="flex items-center">
         {display}
       </span>
-      <ChevronDownIcon className="h-3.5 w-3.5 text-muted" />
+      <ChevronDownIcon className="hidden h-3.5 w-3.5 text-muted sm:block" />
       <select
         aria-label={label}
         value={value}

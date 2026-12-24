@@ -174,7 +174,7 @@ export function EventRow({ event, familyId, babyId, onEdit, marker, babyName }: 
         </span>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-semibold text-ink">{typeName}</span>
               {marker}
@@ -184,8 +184,8 @@ export function EventRow({ event, familyId, babyId, onEdit, marker, babyName }: 
             </time>
           </div>
 
-          <div className="mt-1 flex items-end justify-between gap-3">
-            <div className="min-w-0 space-y-1">
+          <div className="mt-1 flex flex-wrap items-end justify-end gap-x-3 gap-y-1">
+            <div className="min-w-0 flex-[1_1_6rem] space-y-1">
               {feedingKind === null ? null : (
                 <p className="text-sm font-medium text-ink">{feedingKind}</p>
               )}

@@ -33,8 +33,8 @@ export function Button({
     <button
       type={type}
       className={[
-        'inline-flex min-h-touch items-center justify-center gap-2 rounded-full px-5',
-        'text-base font-medium transition-[filter,background-color,transform] active:scale-[0.98]',
+        'inline-flex min-h-touch items-center justify-center gap-2 rounded-full px-5 py-1.5',
+        'text-center text-base leading-tight font-medium transition-[filter,background-color,transform] active:scale-[0.98]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tone',
         'disabled:opacity-50',
         VARIANT_CLASSES[variant],

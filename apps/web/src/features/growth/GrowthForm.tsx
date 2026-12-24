@@ -242,7 +242,7 @@ export function GrowthForm({
                   key={choice === '' ? 'none' : choice}
                   className={[
                     'min-h-touch flex cursor-pointer items-center justify-center rounded-full',
-                    'border px-3 text-center text-base font-medium',
+                    'border px-2 text-center text-base leading-tight font-medium',
                     'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
                     'has-[:focus-visible]:outline-tone',
                     selected

@@ -61,7 +61,7 @@ export function EventTargetField({ babies, value, onChange, disabled }: EventTar
   return (
     <fieldset className="space-y-1" disabled={disabled}>
       <legend className="mb-1 block text-sm font-medium text-ink">{t('today.target.label')}</legend>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = isSelected(option.target);
           return (
@@ -69,7 +69,7 @@ export function EventTargetField({ babies, value, onChange, disabled }: EventTar
               key={option.key}
               data-tone={option.tone}
               className={[
-                'min-h-touch flex cursor-pointer items-center justify-center gap-1 rounded-full',
+                'min-h-touch flex max-w-full flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-full',
                 'border px-2 text-center text-base font-medium',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2',
                 'has-[:focus-visible]:outline-tone',

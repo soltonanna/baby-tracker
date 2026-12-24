@@ -11,6 +11,7 @@ import {
 import { Button } from '../../components/ui/Button.js';
 import { Card } from '../../components/ui/Card.js';
 import { PillRadioGroup } from '../../components/ui/PillRadioGroup.js';
+import { FieldPair } from '../../components/ui/FieldPair.js';
 import { TextField } from '../../components/ui/TextField.js';
 import { queryKeys } from '../../services/queryKeys.js';
 import { saveHealthRecord } from './api.js';
@@ -215,7 +216,7 @@ export function HealthRecordForm({
           }}
         />
 
-        <div className={timed ? 'grid grid-cols-2 gap-3' : ''}>
+        <FieldPair>
           <TextField
             label={t('health.form.date')}
             type="date"
@@ -241,7 +242,7 @@ export function HealthRecordForm({
               required
             />
           ) : null}
-        </div>
+        </FieldPair>
 
         {values.category === 'vaccination' ? (
           <div className="space-y-1">

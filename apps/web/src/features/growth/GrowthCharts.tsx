@@ -61,7 +61,7 @@ export function GrowthCharts({ baby, measurements, units }: GrowthChartsProps) {
     <Card title={t('growth.chart.title')} className="border-tone-line">
       <fieldset className="mb-3">
         <legend className="sr-only">{t('growth.chart.pick')}</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-wrap gap-2">
           {GROWTH_INDICATORS.map((choice) => {
             const selected = choice === indicator;
             const disabled = !available.includes(choice);
@@ -69,7 +69,8 @@ export function GrowthCharts({ baby, measurements, units }: GrowthChartsProps) {
               <label
                 key={choice}
                 className={[
-                  'min-h-touch flex items-center justify-center rounded-full border px-2 text-center text-sm font-medium',
+                  'min-h-touch flex flex-[1_1_30%] items-center justify-center rounded-full border px-2',
+                  'text-center text-sm leading-tight font-medium',
                   'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tone',
                   disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer',
                   selected

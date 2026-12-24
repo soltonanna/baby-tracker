@@ -104,7 +104,7 @@ export function TimelineFilters({
       </fieldset>
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-[1_1_9.5rem] space-y-1">
           <label htmlFor={dateId} className="block text-sm font-medium text-ink">
             {t('timeline.filters.date')}
           </label>

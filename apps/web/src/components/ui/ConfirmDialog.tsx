@@ -52,7 +52,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="w-full max-w-sm space-y-3 rounded-card border border-line bg-surface p-5 shadow-soft"
+        className="max-h-full w-full max-w-sm space-y-3 overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-soft"
         onClick={(event) => {
           event.stopPropagation();
         }}
