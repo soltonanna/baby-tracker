@@ -69,6 +69,23 @@ interface Outcome {
   payload: unknown;
 }
 
+const NOT_FROM_API = 'NOT_FROM_API';
+
+/**
+ * Reads the body when it is JSON.
+ *
+ * The API never answers with HTML. An HTML page comes from the hosting in front
+ * of it, for example the loading page shown while a sleeping server starts, and
+ * can even carry a 200, so it must not pass for a real answer.
+ */
+async function readPayload(response: Response): Promise<unknown> {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.includes('text/html')) {
+    throw new ApiError(response.status, NOT_FROM_API, 'The API is not available right now');
+  }
+  return contentType.includes('application/json') ? await response.json() : null;
+}
+
 async function send(path: string, init: RequestInit): Promise<Outcome> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
@@ -80,10 +97,7 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
     headers: buildHeaders(init),
   });
 
-  const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
-  const payload: unknown = isJson ? await response.json() : null;
-
-  return { response, payload };
+  return { response, payload: await readPayload(response) };
 }
 
 function toApiError({ response, payload }: Outcome): ApiError {
@@ -111,6 +125,25 @@ function toApiError({ response, payload }: Outcome): ApiError {
 const isExpiredAccessToken = ({ response, payload }: Outcome): boolean =>
   response.status === 401 && isApiErrorBody(payload) && payload.error.code === 'TOKEN_EXPIRED';
 
+/**
+ * True for a failure that says nothing about the session: no connection, a
+ * server that is starting or restarting, or a rate limit. The refresh cookie may
+ * still be valid, so these must never sign the user out.
+ */
+export function isTemporaryFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) {
+    // `fetch` rejects with a TypeError when no response arrived at all.
+    return error instanceof TypeError;
+  }
+  if (error.code === NOT_FROM_API) {
+    return true;
+  }
+  return (
+    error.code !== 'UNEXPECTED_RESPONSE' &&
+    (error.status >= 500 || error.status === 408 || error.status === 429)
+  );
+}
+
 let inFlightRefresh: Promise<string> | null = null;
 
 async function performRefresh(): Promise<string> {
@@ -122,15 +155,17 @@ async function performRefresh(): Promise<string> {
     headers: { Accept: 'application/json' },
   });
 
-  const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
-  const payload: unknown = isJson ? await response.json() : null;
+  const payload = await readPayload(response);
 
   if (!response.ok) {
-    // The refresh cookie is gone, rotated away or revoked. There is no way back
-    // to an authenticated state from here.
-    clearAccessToken();
-    notifySessionEnded();
-    throw toApiError({ response, payload });
+    const error = toApiError({ response, payload });
+    if (!isTemporaryFailure(error)) {
+      // The refresh cookie is gone, rotated away or revoked. There is no way
+      // back to an authenticated state from here.
+      clearAccessToken();
+      notifySessionEnded();
+    }
+    throw error;
   }
 
   const token = (payload as Partial<RefreshResponse> | null)?.accessToken;
@@ -191,9 +226,10 @@ export async function apiFetch<TResponse>(
   if (isExpiredAccessToken(outcome)) {
     try {
       await refreshAccessToken();
-    } catch {
-      // Refreshing failed; the original expiry is the useful error.
-      throw toApiError(outcome);
+    } catch (error) {
+      // A temporary failure is reported as itself. Otherwise the session is
+      // over, and the original expiry is the useful error.
+      throw isTemporaryFailure(error) ? error : toApiError(outcome);
     }
     // Exactly one retry. The replayed request is never retried again, so an
     // endlessly expiring token cannot become an endless loop.
@@ -223,8 +259,8 @@ export async function apiFetchBlob(path: string, init: RequestInit = {}): Promis
   if (isExpiredAccessToken(outcome)) {
     try {
       await refreshAccessToken();
-    } catch {
-      throw toApiError(outcome);
+    } catch (error) {
+      throw isTemporaryFailure(error) ? error : toApiError(outcome);
     }
     outcome = await send(path, request);
   }

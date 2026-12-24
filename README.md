@@ -189,11 +189,38 @@ Secure`, and `/auth/refresh` and `/auth/logout` reject requests whose
   `Origin` is not `CORS_ORIGIN` — the CSRF protection `docs/phase-1a-auth.md` §8
   rule 12 requires. **Safari (iPhone, iPad and Mac) blocks third-party cookies**,
   so there you can sign in, but a reload or a 15-minute token expiry signs you
-  out. Chrome, Firefox and Android work normally. Putting both behind one
+  out. Chrome, Firefox and Android work normally. The planned fix is below.
+  Another way is a domain of your own: putting both behind one
   domain (`app.example.com` + `api.example.com`) removes the limitation without
   code changes: set `COOKIE_SAMESITE=lax` and the new `CORS_ORIGIN`.
 - **Render free tier sleeps** after 15 minutes idle; the first request after
   that takes up to about a minute.
+
+### Moving the web app to Render
+
+This removes the Safari limitation without buying a domain. `render.yaml` defines
+a free static site, `baby-tracker-web`, that serves the web app and passes
+`/api/*` on to the API. The browser then sees one site, so the refresh cookie is
+no longer third-party. **Not done yet**; GitHub Pages stays the live address
+until step 3.
+
+1. Push `render.yaml` and sync the Blueprint. Note the address of the new site.
+   If the API's own address ever changes, update the `/api/*` rule.
+2. Test on the new address. Render's documentation does not say how the `/api/*`
+   rule treats cookies, large bodies or client addresses, so check that:
+   - login answers with a `Set-Cookie: refresh_token` header (staying signed in
+     only works after step 3, because `/auth/refresh` still trusts the old origin);
+   - saving an entry and importing a large data file work;
+   - the auth rate limits count each visitor separately. If they do not, review
+     `TRUST_PROXY`: a wrong value makes all users share one limit, or lets a
+     client fake its address.
+3. Switch, in `render.yaml`: `CORS_ORIGIN` = the new address (no trailing slash)
+   and `COOKIE_SAMESITE` = `lax`. Everyone signs in once more, on the new
+   address. The GitHub Pages address stops working.
+4. On an iPhone: sign in, reload, then come back after more than 15 minutes.
+5. Remove `.github/workflows/deploy-web.yml` and turn off GitHub Pages.
+
+To go back before step 5, restore the two values from step 3.
 
 ## Tests
 

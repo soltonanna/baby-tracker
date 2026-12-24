@@ -5,7 +5,12 @@ import type {
   PublicUser,
   RegisterInput,
 } from '@baby-tracker/shared';
-import { ApiError, apiFetch, refreshAccessToken } from '../../services/apiClient.js';
+import {
+  ApiError,
+  apiFetch,
+  isTemporaryFailure,
+  refreshAccessToken,
+} from '../../services/apiClient.js';
 import { clearAccessToken, setAccessToken } from '../../services/session.js';
 
 /**
@@ -57,6 +62,26 @@ export async function fetchCurrentUser(): Promise<PublicUser> {
 }
 
 /**
+ * Waits between attempts to restore a session: 75 seconds in total, because the
+ * hosted API sleeps when idle and can take about a minute to start.
+ */
+const RESTORE_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 15_000, 15_000, 15_000];
+
+async function retryTemporaryFailures<T>(run: () => Promise<T>): Promise<T> {
+  for (const delay of RESTORE_RETRY_DELAYS_MS) {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isTemporaryFailure(error)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return run();
+}
+
+/**
  * Restores a session after a page reload.
  *
  * A reload leaves no access token, so `/auth/me` alone would just answer 401
@@ -64,12 +89,13 @@ export async function fetchCurrentUser(): Promise<PublicUser> {
  * the only thing that survives, so the exchange has to come first.
  *
  * Returns null when there is no session to restore, which is the ordinary case
- * for a visitor who has never signed in.
+ * for a visitor who has never signed in. A lost connection or a server that is
+ * still starting is retried first, so it does not look like a sign-out.
  */
 export async function restoreSession(): Promise<PublicUser | null> {
   try {
-    await refreshAccessToken();
-    return await fetchCurrentUser();
+    await retryTemporaryFailures(refreshAccessToken);
+    return await retryTemporaryFailures(fetchCurrentUser);
   } catch {
     clearAccessToken();
     return null;

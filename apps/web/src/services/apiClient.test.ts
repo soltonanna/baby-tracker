@@ -179,6 +179,61 @@ describe('refresh on an expired access token', () => {
   });
 });
 
+describe('a refresh that fails for a temporary reason', () => {
+  it.each([429, 500, 503])('keeps the session on a %i answer', async (status) => {
+    setAccessToken('stale');
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    fetchMock
+      .mockResolvedValueOnce(expired())
+      .mockResolvedValueOnce(new Response('unavailable', { status }));
+
+    await expect(apiFetch('/auth/me')).rejects.toMatchObject({ status });
+
+    expect(ended).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('stale');
+  });
+
+  it.each([200, 404, 503])('keeps the session on an HTML page with status %i', async (status) => {
+    setAccessToken('stale');
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    fetchMock.mockResolvedValueOnce(expired()).mockResolvedValueOnce(
+      new Response('<!doctype html>', {
+        status,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+    );
+
+    await expect(apiFetch('/auth/me')).rejects.toMatchObject({ code: 'NOT_FROM_API' });
+
+    expect(ended).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('stale');
+  });
+
+  it('never reports an HTML page as a successful answer', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    );
+
+    await expect(apiFetch('/families')).rejects.toMatchObject({ code: 'NOT_FROM_API' });
+  });
+
+  it('keeps the session when the network is down', async () => {
+    setAccessToken('stale');
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    fetchMock
+      .mockResolvedValueOnce(expired())
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(apiFetch('/auth/me')).rejects.toThrow('Failed to fetch');
+
+    expect(ended).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('stale');
+  });
+});
+
 describe('refreshAccessToken', () => {
   it('stores the new token and never carries an Authorization header', async () => {
     setAccessToken('stale');

@@ -32,6 +32,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -120,6 +121,52 @@ describe('restoreSession', () => {
 
     await expect(restoreSession()).resolves.toBeNull();
     expect(getAccessToken()).toBeNull();
+  });
+
+  it('waits for a server that is still starting instead of signing out', async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('starting', { status: 503 }))
+      .mockResolvedValueOnce(json(200, { accessToken: 'fresh', expiresIn: 900 }))
+      .mockResolvedValueOnce(json(200, { user: USER }));
+
+    const restored = restoreSession();
+    await vi.runAllTimersAsync();
+
+    await expect(restored).resolves.toEqual(USER);
+    expect(getAccessToken()).toBe('fresh');
+  });
+
+  it('still restores the session when the server needs a minute to start', async () => {
+    vi.useFakeTimers();
+    const readyAt = Date.now() + 60_000;
+    fetchMock.mockImplementation((input: unknown) => {
+      if (Date.now() < readyAt) {
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
+      return Promise.resolve(
+        String(input).endsWith('/auth/refresh')
+          ? json(200, { accessToken: 'fresh', expiresIn: 900 })
+          : json(200, { user: USER }),
+      );
+    });
+
+    const restored = restoreSession();
+    await vi.runAllTimersAsync();
+
+    await expect(restored).resolves.toEqual(USER);
+  });
+
+  it('gives up after a few attempts when the server stays unreachable', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const restored = restoreSession();
+    await vi.runAllTimersAsync();
+
+    await expect(restored).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(9);
   });
 
   it('returns null and stays signed out when there is no valid cookie', async () => {

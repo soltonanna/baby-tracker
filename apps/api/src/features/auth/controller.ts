@@ -7,7 +7,7 @@ import type {
   RegisterInput,
 } from '@baby-tracker/shared';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../../lib/cookies.js';
-import { unauthorized } from '../../lib/httpError.js';
+import { HttpError, unauthorized } from '../../lib/httpError.js';
 import { getAuth } from '../../middleware/authenticate.js';
 import * as authService from './service.js';
 
@@ -47,8 +47,11 @@ export const refresh: RequestHandler = async (req, res) => {
   try {
     issued = await authService.refreshSession(presented, contextFrom(req.get('user-agent')));
   } catch (error) {
-    // The cookie is useless now; do not leave the browser retrying with it.
-    clearRefreshCookie(res);
+    // Only a rejected token makes the cookie useless. After a server fault, such
+    // as the database being unreachable, it is still valid and must survive.
+    if (error instanceof HttpError && error.status === 401) {
+      clearRefreshCookie(res);
+    }
     throw error;
   }
 

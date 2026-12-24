@@ -25,6 +25,6 @@ process.env.CORS_ORIGIN = 'http://localhost:5173';
 
 // Asserted on directly by the auth tests.
 process.env.ACCESS_TOKEN_TTL_SECONDS = '900';
-process.env.REFRESH_TOKEN_TTL_DAYS = '30';
+process.env.REFRESH_TOKEN_TTL_DAYS = '7';
 process.env.COOKIE_SECURE = 'false';
 process.env.COOKIE_SAMESITE = 'lax';

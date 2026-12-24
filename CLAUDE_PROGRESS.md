@@ -82,11 +82,11 @@ Plan: `docs/phase-1a-auth.md`. Three commits: primitives, endpoints, middleware.
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`,
   `POST /auth/logout`, `GET /auth/me`.
 - Access token: JWT HS256, 15 minutes, verified with an explicit algorithm
-  allowlist and a `tokenType` claim. Refresh token: opaque 256 bits, 30 days,
+  allowlist and a `tokenType` claim. Refresh token: opaque 256 bits, 7 days without use,
   httpOnly cookie scoped to `/api/v1/auth`, stored only as a SHA-256 hash.
 - Rotation on every refresh, claimed atomically so two concurrent refreshes
-  cannot both succeed. Reuse of a rotated token revokes the whole `sessionId`
-  lineage.
+  cannot both claim it. Reuse of a rotated token more than 60 seconds later
+  revokes the whole `sessionId` lineage.
 - Passwords: scrypt from `node:crypto`, N=2^16 r=8 p=2, parameters encoded in
   the hash so the cost can be raised later. Unknown emails get a dummy
   verification, so login timing does not reveal which addresses exist.
@@ -151,7 +151,7 @@ midnights alike. Covered by a regression test.
 | D19 | `cookie-parser` for the refresh cookie, unsigned                                         |
 | D20 | `express-rate-limit` on the auth routes                                                  |
 
-Phase 1A rulings: access token 15 minutes, refresh token 30 days, **no absolute
+Phase 1A rulings: access token 15 minutes, refresh token 7 days without use, **no absolute
 session cap yet** — rotation with reuse detection is judged sufficient for the
 MVP. `userAgent` is stored on refresh tokens to support a future active-sessions
 screen; **no IP addresses**, to minimise personal data.
@@ -214,9 +214,9 @@ abstraction built for hypothetical scale.
 - When MongoDB is unreachable, Mongoose buffers for ten seconds and the request
   then fails as a 500. A fast 503 would be clearer. Consider `bufferCommands:
 false` plus a database-readiness guard in Phase 1B.
-- Concurrent refreshes are treated as token reuse and log the user out. This is
-  the strict reading of a rotation scheme and is intended, but it means the web
-  client must serialise refreshes through a single in-flight request.
+- A rotated refresh token is accepted for 60 more seconds, so a second tab or an
+  interrupted reload does not log the user out. The cost is that a stolen token
+  also works during that minute.
 - `exactOptionalPropertyTypes` is off. It tends to fight Mongoose document
   types; worth reassessing once real models exist.
 - Type-aware ESLint rules are off deliberately — `tsc --noEmit` already catches
@@ -400,3 +400,22 @@ Not committed.
   with a missed BCG (girl) and a missed rotavirus 2 / late hexavalent 3 (boy).
 - **Pre-existing failures** (also fail on a clean checkout): `auth.int` register,
   `growth.int` "unknown birth date", `bodyLimits.test` (EPIPE).
+
+---
+
+## Unexpected sign-outs, and the move to a Render static site (2026-12-24)
+
+Not committed, not deployed.
+
+- **Temporary failures no longer sign out.** The web client ends a session only
+  when the API rejects the refresh token. Restoring a session retries for 75
+  seconds, because the hosted API can need a minute to wake up. An HTML answer
+  (the host's loading page, even with a 200) counts as "not available", never as
+  a real answer.
+- **Rotated tokens** are accepted for 60 more seconds; sign-in lasts 7 days
+  without use.
+- **Safari.** It blocks the refresh cookie while the web app and the API are on
+  different sites. `render.yaml` now defines `baby-tracker-web`, which serves the
+  app and passes `/api/*` to the API. The switch steps are in README →
+  Deployment. How Render's rule treats cookies, large bodies and client
+  addresses is undocumented and still untested.

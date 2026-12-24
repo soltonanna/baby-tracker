@@ -16,6 +16,15 @@ const TOKEN_BYTES = 32;
 
 export const refreshTokenTtlMs: number = env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+/**
+ * How long an already-rotated token is still accepted.
+ *
+ * A second tab, or a page reloaded before the refresh response arrived, sends
+ * the previous token through no fault of the user. Kept short because a stolen
+ * token is accepted during the same window.
+ */
+export const REFRESH_REUSE_GRACE_MS = 60 * 1000;
+
 export function generateRefreshToken(): string {
   return randomBytes(TOKEN_BYTES).toString('base64url');
 }

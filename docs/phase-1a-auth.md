@@ -123,7 +123,7 @@ Token model, per decision D6:
 |              | Access token                              | Refresh token                                             |
 | ------------ | ----------------------------------------- | --------------------------------------------------------- |
 | Format       | JWT, HS256                                | Opaque, 256 bits of `crypto.randomBytes`                  |
-| Lifetime     | **15 minutes**                            | **30 days**, reset on each rotation                       |
+| Lifetime     | **15 minutes**                            | **7 days** without use, reset on each rotation            |
 | Transport    | `Authorization: Bearer …`                 | httpOnly cookie                                           |
 | Stored where | Client memory only — never `localStorage` | Cookie on the client; **SHA-256 hash only** on the server |
 | Revocable    | No (short life is the mitigation)         | Yes, immediately                                          |
@@ -183,6 +183,9 @@ read refresh_token cookie          missing → 401 UNAUTHORIZED
 
   ├─ no such token            → 401 UNAUTHORIZED
   ├─ expired                  → 401 TOKEN_EXPIRED
+  ├─ rotated < 60 s ago, and
+  │  the login was not ended  → treat as valid: issue another token in the
+  │                             same sessionId (second tab, lost response)
   ├─ ALREADY REVOKED          → REUSE DETECTED:
   │                             revoke every token in that sessionId,
   │                             reason 'reuse_detected', clear the cookie,
@@ -363,7 +366,7 @@ All under `/api/v1`. Errors always use the Phase 0 envelope
   "accessToken": "eyJhbGciOiJIUzI1NiJ9…",
   "expiresIn": 900,
 }
-// + Set-Cookie: refresh_token=…; HttpOnly; SameSite=Lax; Path=/api/v1/auth; Max-Age=2592000
+// + Set-Cookie: refresh_token=…; HttpOnly; SameSite=Lax; Path=/api/v1/auth; Max-Age=604800
 ```
 
 ```jsonc
@@ -430,7 +433,8 @@ verification emails land. Login deliberately does **not** leak this.
    to `Path=/api/v1/auth` so it is not sent with ordinary API calls.
 7. Every refresh rotates. The presented token is revoked in the same operation
    that issues its replacement.
-8. Reuse of a revoked token revokes the entire session lineage.
+8. Reuse of a revoked token revokes the entire session lineage, except within
+   60 seconds of its rotation while the login is still active.
 9. Logout revokes server-side; clearing the cookie is not the mechanism.
 10. `authenticate` derives identity **only** from the verified token. No
     endpoint ever accepts a `userId` from a body, query or path — the rule that
@@ -451,6 +455,9 @@ verification emails land. Login deliberately does **not** leak this.
     register need no guard: their JSON body forces a CORS preflight, which
     fails for any other origin. Safari blocks the third-party cookie; see
     README → Deployment.
+    **Prepared 2026-12-24, not switched yet:** a Render static site serves the
+    web app and passes `/api/*` to the API. The cookie becomes first-party and
+    goes back to `SameSite=Lax`; the origin guard stays.
 13. Rate limits on `/auth/login`, `/auth/register` and `/auth/refresh`.
 14. When password change arrives, it revokes every session for that user —
     `revokedReason: 'password_changed'` exists for it.
@@ -487,7 +494,7 @@ properties tested as properties, not as implementation details.
 - login: 200 and a cookie; wrong password → 401 `INVALID_CREDENTIALS`;
   **unknown email → the same status, code and body**
 - refresh: returns a new access token **and a different refresh cookie**; the
-  old refresh token then fails
+  old refresh token then fails once the 60-second grace window has passed
 - **reuse detection: presenting a rotated token fails AND invalidates the newest
   token of that session** — the property that makes rotation worth having
 - two independent logins create two sessions; logging out of one leaves the
@@ -558,7 +565,7 @@ apps/api/src/middleware/authenticate.test.ts
 packages/shared/src/index.ts       export the new schemas and types
 apps/api/src/config/env.ts         + JWT_SECRET (min 32, required),
                                      ACCESS_TOKEN_TTL_SECONDS (default 900),
-                                     REFRESH_TOKEN_TTL_DAYS (default 30),
+                                     REFRESH_TOKEN_TTL_DAYS (default 7),
                                      COOKIE_SECURE, COOKIE_SAMESITE
 apps/api/src/app.ts                + cookieParser()
 apps/api/src/routes.ts             mount authRouter
@@ -595,7 +602,7 @@ Each leaves the app running and `npm run verify` green.
 
 1. Approve or amend **D17** (scrypt vs argon2), **D18** (`jose`), **D19**
    (`cookie-parser`), **D20** (`express-rate-limit`).
-2. Confirm the token lifetimes: access **15 minutes**, refresh **30 days**. A
+2. Confirm the token lifetimes: access **15 minutes**, refresh **7 days** without use. A
    parent should not be logged out mid-night-feed; if you want an absolute
    session cap (say 90 days regardless of rotation), say so now — it is cheap
    today and awkward later.

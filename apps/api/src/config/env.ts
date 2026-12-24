@@ -15,7 +15,8 @@ const EnvSchema = z.object({
   /** Signs access tokens (decision D6). Required in every environment. */
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  /** Sign-in lasts this many days without use; every refresh starts the count again. */
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
   /**
    * Refresh-cookie attributes. `z.stringbool` rather than `z.coerce.boolean`,

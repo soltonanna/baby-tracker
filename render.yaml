@@ -1,5 +1,6 @@
-# Render Blueprint for the API (Render → New → Blueprint → this repository).
-# The web app is on GitHub Pages; see README → Deployment.
+# Render Blueprint for the API and the web app (Render → New → Blueprint → this
+# repository). The web app is moving here from GitHub Pages; see README →
+# Deployment → Moving the web app to Render.
 services:
   - type: web
     name: baby-tracker-api
@@ -20,10 +21,11 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      # The GitHub Pages origin: scheme + host only, no path, no trailing slash.
+      # The web app's origin: scheme + host only, no path, no trailing slash.
+      # At the switch: the baby-tracker-web address.
       - key: CORS_ORIGIN
         value: https://soltonanna.github.io
-      # Web app and API are on different sites, so the refresh cookie must be
+      # At the switch: lax. Until then web app and API are on different sites, so the refresh cookie must be
       # SameSite=None; Secure. The origin guard on /auth/refresh and /auth/logout
       # is the CSRF protection that makes this safe (docs/phase-1a-auth.md §8).
       - key: COOKIE_SAMESITE
@@ -32,3 +34,25 @@ services:
         value: 'true'
       - key: TRUST_PROXY
         value: '1'
+
+  # Serves the web app and passes /api/* on to the API, so the browser sees one
+  # site and Safari keeps the refresh cookie. VITE_API_URL and VITE_BASE_PATH
+  # stay unset: the defaults (/api/v1 and /) are right here.
+  - type: web
+    name: baby-tracker-web
+    runtime: static
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build --workspace @baby-tracker/shared && npm run build:web
+    staticPublishPath: ./apps/web/dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.2
+    # The first matching rule wins, so the API rule must stay above the fallback.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://baby-tracker-api-2k83.onrender.com/api/*
+      # Reloading a deep link such as /timeline must load the app.
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { LoginInput, PublicUser, RegisterInput } from '@baby-tracker/shared';
-import { RefreshToken, type RevokedReason } from '../../models/RefreshToken.js';
+import {
+  RefreshToken,
+  type RefreshTokenDocument,
+  type RevokedReason,
+} from '../../models/RefreshToken.js';
 import { User, type UserDocument } from '../../models/User.js';
 import { HttpError, unauthorized } from '../../lib/httpError.js';
 import { accessTokenTtlSeconds, signAccessToken } from '../../lib/accessToken.js';
 import {
   generateRefreshToken,
   hashRefreshToken,
+  REFRESH_REUSE_GRACE_MS,
   refreshTokenExpiryFrom,
 } from '../../lib/refreshToken.js';
 import {
@@ -140,14 +145,36 @@ export async function loginUser(input: LoginInput, context: RequestContext): Pro
 }
 
 /**
+ * True when a token was rotated moments ago and its login is still active.
+ *
+ * Logout and reuse detection only mark the tokens that were live at the time,
+ * so the rest of the login has to be checked too: a login that was ended must
+ * not come back through a token rotated just before.
+ */
+async function isWithinReuseGrace(token: RefreshTokenDocument, now: Date): Promise<boolean> {
+  if (token.revokedReason !== 'rotated' || !token.rotatedAt) {
+    return false;
+  }
+  if (now.getTime() - token.rotatedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+    return false;
+  }
+
+  const ended = await RefreshToken.exists({
+    userId: token.userId,
+    sessionId: token.sessionId,
+    revokedReason: { $exists: true, $ne: 'rotated' },
+  });
+  return ended === null;
+}
+
+/**
  * Exchanges a refresh token for a new pair, rotating it.
  *
  * The rotation is claimed with a single atomic update, so two concurrent
- * requests cannot both succeed. A token that is presented after it has already
- * been rotated is treated as reuse: the whole login is revoked. That is
- * deliberately strict — a client that fires two refreshes at once will be
- * logged out, so the web client must serialise refreshes through one in-flight
- * request.
+ * requests cannot both claim it. A token presented again shortly after its
+ * rotation gets its own new token in the same login (see
+ * `REFRESH_REUSE_GRACE_MS`); any later than that is treated as reuse and the
+ * whole login is revoked.
  */
 export async function refreshSession(
   presentedToken: string,
@@ -159,7 +186,7 @@ export async function refreshSession(
   const nextToken = generateRefreshToken();
   const nextHash = hashRefreshToken(nextToken);
 
-  const claimed = await RefreshToken.findOneAndUpdate(
+  let current = await RefreshToken.findOneAndUpdate(
     { tokenHash, revokedAt: null, expiresAt: { $gt: now } },
     {
       $set: {
@@ -172,13 +199,16 @@ export async function refreshSession(
     { returnDocument: 'after' },
   );
 
-  if (!claimed) {
+  if (!current) {
     const existing = await RefreshToken.findOne({ tokenHash });
 
     if (!existing) {
       throw unauthorized('Invalid refresh token');
     }
-    if (existing.revokedAt) {
+    if (!existing.revokedAt) {
+      throw refreshExpired();
+    }
+    if (!(await isWithinReuseGrace(existing, now))) {
       logger.warn(
         { userId: String(existing.userId), sessionId: existing.sessionId },
         'Refresh token reuse detected — revoking the whole session',
@@ -186,18 +216,18 @@ export async function refreshSession(
       await revokeSession(existing.userId, existing.sessionId, 'reuse_detected');
       throw unauthorized('Refresh token has already been used');
     }
-    throw refreshExpired();
+    current = existing;
   }
 
-  const user = await User.findById(claimed.userId);
+  const user = await User.findById(current.userId);
   if (!user) {
-    await revokeSession(claimed.userId, claimed.sessionId, 'logout');
+    await revokeSession(current.userId, current.sessionId, 'logout');
     throw unauthorized('Invalid refresh token');
   }
 
   await RefreshToken.create({
-    userId: claimed.userId,
-    sessionId: claimed.sessionId,
+    userId: current.userId,
+    sessionId: current.sessionId,
     tokenHash: nextHash,
     expiresAt: refreshTokenExpiryFrom(now),
     userAgent: trimUserAgent(context.userAgent),

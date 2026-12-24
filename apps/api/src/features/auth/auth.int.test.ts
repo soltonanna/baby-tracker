@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createHash } from 'node:crypto';
 import { API_PREFIX, createApp } from '../../app.js';
@@ -6,6 +6,7 @@ import { User } from '../../models/User.js';
 import { RefreshToken } from '../../models/RefreshToken.js';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from '../../lib/cookies.js';
 import { resetAuthRateLimits } from '../../middleware/rateLimit.js';
+import { REFRESH_REUSE_GRACE_MS } from '../../lib/refreshToken.js';
 import { signAccessToken } from '../../lib/accessToken.js';
 
 const app = createApp();
@@ -43,6 +44,19 @@ const rawTokenOf = (cookiePair: string): string => cookiePair.split('=').slice(1
 
 async function registerFresh(): Promise<SupertestResponse> {
   return request(app).post(url('/register')).send(REGISTRATION);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const refreshWith = async (cookie: string): Promise<SupertestResponse> =>
+  request(app).post(url('/refresh')).set('Cookie', cookie);
+
+/** Moves every recorded rotation past the grace window. */
+async function endReuseGrace(): Promise<void> {
+  await RefreshToken.updateMany(
+    { revokedReason: 'rotated' },
+    { $set: { rotatedAt: new Date(Date.now() - REFRESH_REUSE_GRACE_MS - 1_000) } },
+  );
 }
 
 beforeEach(() => {
@@ -178,7 +192,8 @@ describe('POST /auth/refresh', () => {
     expect(refreshed.body.expiresIn).toBe(900);
     expect(refreshCookieValue(refreshed)).not.toBe(firstCookie);
 
-    // The rotated token is dead, the new one works.
+    // Once the grace window has passed, the rotated token is dead.
+    await endReuseGrace();
     const reused = await request(app).post(url('/refresh')).set('Cookie', firstCookie);
     expect(reused.status).toBe(401);
   });
@@ -190,7 +205,8 @@ describe('POST /auth/refresh', () => {
     const refreshed = await request(app).post(url('/refresh')).set('Cookie', firstCookie);
     const secondCookie = refreshCookieValue(refreshed);
 
-    // The stolen, already-rotated token is replayed.
+    // The stolen, already-rotated token is replayed after the grace window.
+    await endReuseGrace();
     const replay = await request(app).post(url('/refresh')).set('Cookie', firstCookie);
     expect(replay.status).toBe(401);
 
@@ -203,6 +219,39 @@ describe('POST /auth/refresh', () => {
     expect(await RefreshToken.countDocuments({ revokedReason: 'reuse_detected' })).toBeGreaterThan(
       0,
     );
+  });
+
+  it('keeps the login when a token is presented again right after its rotation', async () => {
+    const firstCookie = refreshCookieValue(await registerFresh());
+
+    // Two tabs refreshing at once, or a reload that lost the first response.
+    const [one, two] = await Promise.all([refreshWith(firstCookie), refreshWith(firstCookie)]);
+
+    expect([one.status, two.status]).toEqual([200, 200]);
+    expect((await refreshWith(refreshCookieValue(one))).status).toBe(200);
+    expect((await refreshWith(refreshCookieValue(two))).status).toBe(200);
+  });
+
+  it('does not reopen a signed-out login through a recently rotated token', async () => {
+    const firstCookie = refreshCookieValue(await registerFresh());
+    const secondCookie = refreshCookieValue(await refreshWith(firstCookie));
+
+    await request(app).post(url('/logout')).set('Cookie', secondCookie);
+
+    expect((await refreshWith(firstCookie)).status).toBe(401);
+  });
+
+  it('keeps the cookie when the server fails rather than the token', async () => {
+    const cookie = refreshCookieValue(await registerFresh());
+    vi.spyOn(RefreshToken, 'findOneAndUpdate').mockImplementationOnce(() => {
+      throw new Error('database unreachable');
+    });
+
+    const failed = await refreshWith(cookie);
+    expect(failed.status).toBe(500);
+    expect(setCookieHeaders(failed)).toEqual([]);
+
+    expect((await refreshWith(cookie)).status).toBe(200);
   });
 
   it('rejects a missing cookie, a garbage token, and an access token', async () => {
@@ -236,6 +285,47 @@ describe('POST /auth/refresh', () => {
       .set('Cookie', `${REFRESH_COOKIE_NAME}=not-a-real-token`);
 
     expect(refreshCookieHeader(response)).toMatch(/refresh_token=;|Expires=Thu, 01 Jan 1970/i);
+  });
+});
+
+describe('signing out after a week without use', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Only the clock is faked, so the database driver's timers keep working. */
+  const setNow = (time: number): void => {
+    vi.useFakeTimers({ toFake: ['Date'], now: time });
+  };
+
+  // Starts in the future: MongoDB deletes expired rows by its own clock, so a
+  // login that started in the past could vanish mid-test.
+  const start = Date.now() + DAY_MS;
+
+  it('starts the seven days again on every use', async () => {
+    setNow(start);
+    const registered = await registerFresh();
+    expect(refreshCookieHeader(registered)).toMatch(/Max-Age=604800/i);
+
+    let cookie = refreshCookieValue(registered);
+    for (const day of [6, 12, 18]) {
+      setNow(start + day * DAY_MS);
+      const refreshed = await refreshWith(cookie);
+      expect(refreshed.status).toBe(200);
+      expect(refreshCookieHeader(refreshed)).toMatch(/Max-Age=604800/i);
+      cookie = refreshCookieValue(refreshed);
+    }
+  });
+
+  it('ends the login when it was not used for seven days', async () => {
+    setNow(start);
+    const cookie = refreshCookieValue(await registerFresh());
+
+    setNow(start + 7 * DAY_MS + 1_000);
+    const response = await refreshWith(cookie);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('TOKEN_EXPIRED');
   });
 });
 
