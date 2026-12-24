@@ -39,17 +39,6 @@ export function createApp(): Express {
   // and no security (decision D19).
   app.use(cookieParser());
 
-  // TEMPORARY: shows a caller the proxy headers of their own request, to find the
-  // right TRUST_PROXY for Render. Remove once measured.
-  app.get(`${API_PREFIX}/proxy-check`, (req, res) => {
-    res.set('Cache-Control', 'no-store').json({
-      socket: req.socket.remoteAddress,
-      forwardedFor: req.get('x-forwarded-for'),
-      cfConnectingIp: req.get('cf-connecting-ip'),
-      trueClientIp: req.get('true-client-ip'),
-    });
-  });
-
   app.use(API_PREFIX, apiRouter);
 
   app.use(notFoundHandler);
