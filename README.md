@@ -160,7 +160,8 @@ The web app is published to **GitHub Pages**, the API to **Render** (free tier),
 and the database is **MongoDB Atlas** (free M0 cluster).
 
 ```text
-https://soltonanna.github.io/baby-tracker/   → GitHub Pages (apps/web)
+https://baby-tracker-web-hbnt.onrender.com   → Render static site (apps/web)
+https://soltonanna.github.io/baby-tracker/   → GitHub Pages, no longer in use
 https://<service>.onrender.com/api/v1        → Render (apps/api)
 mongodb+srv://…                              → Atlas
 ```
@@ -201,8 +202,9 @@ Secure`, and `/auth/refresh` and `/auth/logout` reject requests whose
 This removes the Safari limitation without buying a domain. `render.yaml` defines
 a free static site, `baby-tracker-web`, that serves the web app and passes
 `/api/*` on to the API. The browser then sees one site, so the refresh cookie is
-no longer third-party. **Not done yet**; GitHub Pages stays the live address
-until step 3.
+no longer third-party. **Switched on 2026-12-24**: the live address is
+https://baby-tracker-web-hbnt.onrender.com and the GitHub Pages copy can no longer
+sign in. Steps 4 and 5 are still open.
 
 1. Push `render.yaml` and sync the Blueprint. Note the address of the new site.
    If the API's own address ever changes, update the `/api/*` rule.

@@ -455,7 +455,7 @@ verification emails land. Login deliberately does **not** leak this.
     register need no guard: their JSON body forces a CORS preflight, which
     fails for any other origin. Safari blocks the third-party cookie; see
     README → Deployment.
-    **Prepared 2026-12-24, not switched yet:** a Render static site serves the
+    **Switched 2026-12-24:** a Render static site serves the
     web app and passes `/api/*` to the API. The cookie becomes first-party and
     goes back to `SameSite=Lax`; the origin guard stays.
 13. Rate limits on `/auth/login`, `/auth/register` and `/auth/refresh`.

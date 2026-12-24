@@ -1,5 +1,5 @@
 # Render Blueprint for the API and the web app (Render → New → Blueprint → this
-# repository). The web app is moving here from GitHub Pages; see README →
+# repository). The web app moved here from GitHub Pages; see README →
 # Deployment → Moving the web app to Render.
 services:
   - type: web
@@ -22,14 +22,13 @@ services:
       - key: JWT_SECRET
         generateValue: true
       # The web app's origin: scheme + host only, no path, no trailing slash.
-      # At the switch: the baby-tracker-web address.
       - key: CORS_ORIGIN
-        value: https://soltonanna.github.io
-      # At the switch: lax. Until then web app and API are on different sites, so the refresh cookie must be
-      # SameSite=None; Secure. The origin guard on /auth/refresh and /auth/logout
-      # is the CSRF protection that makes this safe (docs/phase-1a-auth.md §8).
+        value: https://baby-tracker-web-hbnt.onrender.com
+      # The web app calls the API through its own address (see baby-tracker-web
+      # below), so the refresh cookie is first-party. The origin guard on
+      # /auth/refresh and /auth/logout stays as a second protection.
       - key: COOKIE_SAMESITE
-        value: none
+        value: lax
       - key: COOKIE_SECURE
         value: 'true'
       # Measured on Render: two proxies of its own and Cloudflare.
